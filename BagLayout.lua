@@ -1,0 +1,662 @@
+local _, ns = ...
+
+local isLayingOut = false
+local hasModifiedFrame = false
+local pendingCombatRefresh = false
+local pendingItemInfoTimer = nil
+
+local blizzMetrics = nil
+local overlayFrame = nil
+local toggleButton = nil
+
+local labelPool = {}
+local dividerPool = {}
+local activeLabels = 0
+local activeDividers = 0
+
+-- Mantém referência fraca de botões ocultos por compactEmpty para não escrever em frames da Blizzard
+local compactHiddenButtons = setmetatable({}, { __mode = "k" })
+
+local function GetCombinedFrame()
+  return _G.ContainerFrameCombinedBags
+end
+
+local function CollectValidButtons(frame)
+  local list = {}
+  local seen = {}
+
+  if frame.EnumerateValidItems then
+    for _, btn in frame:EnumerateValidItems() do
+      if btn and not seen[btn] then
+        seen[btn] = true
+        table.insert(list, btn)
+      end
+    end
+  end
+
+  if #list == 0 and frame.Items then
+    for _, btn in ipairs(frame.Items) do
+      if btn and (btn:IsShown() or compactHiddenButtons[btn]) and not seen[btn] then
+        seen[btn] = true
+        table.insert(list, btn)
+      end
+    end
+  end
+
+  return list
+end
+
+local function CaptureBlizzardMetrics(frame, force)
+  if isLayingOut then return end
+  if not frame or not frame:IsShown() then return end
+
+  local buttons = CollectValidButtons(frame)
+  if #buttons == 0 then return end
+
+  local frameLeft = frame:GetLeft()
+  local frameRight = frame:GetRight()
+  local frameTop = frame:GetTop()
+  local frameBottom = frame:GetBottom()
+  if not (frameLeft and frameRight and frameTop and frameBottom) then return end
+
+  local firstBtn = buttons[1]
+  local btnW = firstBtn:GetWidth() or 37
+  local btnH = firstBtn:GetHeight() or 37
+  if btnW < 10 then btnW = 37 end
+  if btnH < 10 then btnH = 37 end
+
+  local minBtnLeft, maxBtnRight, maxBtnTop, minBtnBottom = nil, nil, nil, nil
+
+  for i = 1, #buttons do
+    local b = buttons[i]
+    if b:IsShown() then
+      local l, r, t, bot = b:GetLeft(), b:GetRight(), b:GetTop(), b:GetBottom()
+      if l and (not minBtnLeft or l < minBtnLeft) then minBtnLeft = l end
+      if r and (not maxBtnRight or r > maxBtnRight) then maxBtnRight = r end
+      if t and (not maxBtnTop or t > maxBtnTop) then maxBtnTop = t end
+      if bot and (not minBtnBottom or bot < minBtnBottom) then minBtnBottom = bot end
+    end
+  end
+
+  if not (minBtnLeft and maxBtnRight and maxBtnTop and minBtnBottom) then
+    return
+  end
+
+  local leftMargin = math.max(8, minBtnLeft - frameLeft)
+  local rightMargin = math.max(8, frameRight - maxBtnRight)
+  local topOffset = math.max(45, frameTop - maxBtnTop)
+  local bottomOffset = math.max(24, minBtnBottom - frameBottom)
+  local contentW = math.max(btnW * 8, maxBtnRight - minBtnLeft)
+  local frameW = math.max(frame:GetWidth() or 400, leftMargin + contentW + rightMargin)
+
+  if force or not blizzMetrics then
+    blizzMetrics = {
+      leftMargin = leftMargin,
+      rightMargin = rightMargin,
+      topOffset = topOffset,
+      bottomOffset = bottomOffset,
+      btnW = btnW,
+      btnH = btnH,
+      blizzContentWidth = contentW,
+      minFrameWidth = frameW,
+    }
+  else
+    -- Atualiza apenas offsets dinâmicos (ex: barra de moedas/tokens embaixo ou searchbox no topo)
+    blizzMetrics.topOffset = topOffset
+    blizzMetrics.bottomOffset = bottomOffset
+    blizzMetrics.leftMargin = leftMargin
+    blizzMetrics.rightMargin = rightMargin
+    blizzMetrics.btnW = btnW
+    blizzMetrics.btnH = btnH
+    blizzMetrics.blizzContentWidth = contentW
+    blizzMetrics.minFrameWidth = frameW
+  end
+end
+
+local function EnsureOverlay(frame)
+  if overlayFrame then return overlayFrame end
+  overlayFrame = CreateFrame("Frame", "BagExplorerOverlayFrame", frame)
+  overlayFrame:SetAllPoints(frame)
+  overlayFrame:SetFrameLevel(frame:GetFrameLevel() + 2)
+  return overlayFrame
+end
+
+local function UpdateToggleButtonVisual()
+  if not toggleButton then return end
+  local db = ns:GetDB()
+  if db.enabled then
+    toggleButton.label:SetText("|cff00ccffBE|r")
+  else
+    toggleButton.label:SetText("|cff888888BE|r")
+  end
+end
+
+local function EnsureToggleButton(frame)
+  if toggleButton then
+    UpdateToggleButtonVisual()
+    return toggleButton
+  end
+
+  local btn = CreateFrame("Button", "BagExplorerToggleButton", frame)
+  btn:SetSize(22, 18)
+  btn:SetFrameLevel(frame:GetFrameLevel() + 10)
+  btn:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -4)
+  btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+
+  local bg = btn:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(btn)
+  bg:SetColorTexture(0.08, 0.08, 0.10, 0.75)
+
+  local border = btn:CreateTexture(nil, "BORDER")
+  border:SetPoint("TOPLEFT", btn, "TOPLEFT", -1, 1)
+  border:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, -1)
+  border:SetColorTexture(0.45, 0.40, 0.25, 0.85)
+
+  local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints(btn)
+  hl:SetColorTexture(1, 1, 1, 0.18)
+
+  local text = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  text:SetPoint("CENTER", btn, "CENTER", 0, 0)
+  btn.label = text
+
+  btn:SetScript("OnClick", function(_, mouseButton)
+    local db = ns:GetDB()
+    if mouseButton == "RightButton" then
+      db.showLabels = not db.showLabels
+      ns:Print("Títulos de categoria %s.", db.showLabels and "|cff00ff00ativados|r" or "|cffff4444ocultos|r")
+      ns:RefreshBagLayout()
+    else
+      db.enabled = not db.enabled
+      ns:Print("Organização %s.", db.enabled and "|cff00ff00ativada|r" or "|cffff4444desativada|r")
+      ns:RefreshBagLayout(true)
+    end
+    UpdateToggleButtonVisual()
+    if GameTooltip:IsOwned(btn) then
+      btn:GetScript("OnEnter")(btn)
+    end
+  end)
+
+  btn:SetScript("OnEnter", function(self)
+    local db = ns:GetDB()
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText("|cff00ccffBagExplorer|r")
+    GameTooltip:AddLine("Estado: " .. (db.enabled and "|cff00ff00Organizado|r" or "|cffff4444Padrão do WoW|r"), 1, 1, 1)
+    GameTooltip:AddLine("Títulos: " .. (db.showLabels and "|cff00ff00Visíveis|r" or "|cff888888Ocultos|r"), 1, 1, 1)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Clique Esq.: Ligar / Desligar organização", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Clique Dir.: Mostrar / Ocultar títulos", 0.8, 0.8, 0.8)
+    GameTooltip:AddLine("Comandos: |cffFFD100/be|r", 0.7, 0.7, 0.7)
+    GameTooltip:Show()
+  end)
+  btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+  toggleButton = btn
+  UpdateToggleButtonVisual()
+  return btn
+end
+
+local function AcquireLabel(parent)
+  activeLabels = activeLabels + 1
+  local entry = labelPool[activeLabels]
+  if not entry then
+    local hit = CreateFrame("Frame", nil, parent)
+    hit:EnableMouse(true)
+    local fs = hit:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetAllPoints(hit)
+    fs:SetJustifyH("LEFT")
+    fs:SetJustifyV("BOTTOM")
+    fs:SetWordWrap(false)
+
+    hit:SetScript("OnEnter", function(self)
+      if self.catFullLabel then
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText(self.catFullLabel, 1, 0.82, 0.1)
+        if self.catCount then
+          GameTooltip:AddLine(string.format("%d %s", self.catCount, self.catCount == 1 and "item" or "itens"), 0.85, 0.85, 0.85)
+        end
+        GameTooltip:Show()
+      end
+    end)
+    hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    entry = { frame = hit, text = fs }
+    labelPool[activeLabels] = entry
+  end
+  entry.frame:Show()
+  return entry
+end
+
+local function AcquireDivider(parent)
+  activeDividers = activeDividers + 1
+  local tex = dividerPool[activeDividers]
+  if not tex then
+    tex = parent:CreateTexture(nil, "ARTWORK")
+    tex:SetColorTexture(0.9, 0.82, 0.55, 0.28)
+    dividerPool[activeDividers] = tex
+  end
+  tex:Show()
+  return tex
+end
+
+local function HideAllPoolItems()
+  for i = activeLabels + 1, #labelPool do
+    labelPool[i].frame:Hide()
+  end
+  for i = activeDividers + 1, #dividerPool do
+    dividerPool[i]:Hide()
+  end
+end
+
+local function ClearOverlay()
+  activeLabels = 0
+  activeDividers = 0
+  HideAllPoolItems()
+  if overlayFrame then
+    overlayFrame:Hide()
+  end
+end
+
+local function SortBucketItems(catKey, items)
+  table.sort(items, function(a, b)
+    if catKey == "empty" then
+      if a.bagID ~= b.bagID then return a.bagID < b.bagID end
+      return a.slotID < b.slotID
+    end
+
+    if catKey == "equip_set" then
+      local sa = a.meta.setName or ""
+      local sb = b.meta.setName or ""
+      if sa ~= sb then return sa < sb end
+      if a.meta.itemLevel ~= b.meta.itemLevel then return a.meta.itemLevel > b.meta.itemLevel end
+    elseif catKey == "weapons" or catKey == "armor" or catKey == "accessories" then
+      if a.meta.quality ~= b.meta.quality then return a.meta.quality > b.meta.quality end
+      if a.meta.itemLevel ~= b.meta.itemLevel then return a.meta.itemLevel > b.meta.itemLevel end
+    else
+      if a.meta.quality ~= b.meta.quality then return a.meta.quality > b.meta.quality end
+    end
+
+    local na = a.meta.name or ""
+    local nb = b.meta.name or ""
+    if na ~= nb then return na < nb end
+    if (a.itemID or 0) ~= (b.itemID or 0) then return (a.itemID or 0) < (b.itemID or 0) end
+    if (a.stackCount or 0) ~= (b.stackCount or 0) then return (a.stackCount or 0) > (b.stackCount or 0) end
+    if a.bagID ~= b.bagID then return a.bagID < b.bagID end
+    return a.slotID < b.slotID
+  end)
+end
+
+local function RestoreCompactHidden(buttons)
+  for _, btn in ipairs(buttons) do
+    if compactHiddenButtons[btn] then
+      compactHiddenButtons[btn] = nil
+      btn:Show()
+    end
+  end
+end
+
+local function ApplyBagExplorerLayout()
+  local frame = GetCombinedFrame()
+  if not frame or not frame:IsShown() then return end
+
+  EnsureToggleButton(frame)
+
+  local db = ns:GetDB()
+  if not db.enabled then
+    ClearOverlay()
+    RestoreCompactHidden(CollectValidButtons(frame))
+    return
+  end
+
+  if isLayingOut then return end
+  isLayingOut = true
+
+  local ok, err = pcall(function()
+    local buttons = CollectValidButtons(frame)
+    if #buttons == 0 then
+      ClearOverlay()
+      return
+    end
+
+    RestoreCompactHidden(buttons)
+
+    local metrics = blizzMetrics or {
+      leftMargin = 14,
+      rightMargin = 12,
+      topOffset = 68,
+      bottomOffset = 38,
+      btnW = 37,
+      btnH = 37,
+      blizzContentWidth = 10 * 37 + 9 * 5,
+      minFrameWidth = 442,
+    }
+
+    local btnW = metrics.btnW
+    local btnH = metrics.btnH
+    local itemGap = db.itemGap or 5
+    local catGap = itemGap * 2
+
+    local contentWidth
+    if db.columns and db.columns > 0 then
+      contentWidth = db.columns * btnW + (db.columns - 1) * itemGap
+    else
+      contentWidth = metrics.blizzContentWidth
+    end
+    contentWidth = math.max(contentWidth, btnW * 6)
+
+    -- Classifica todos os slots ativos
+    local setLookup = ns:BuildEquipmentSetLookup()
+    local buckets = {}
+    for _, cat in ipairs(ns.CATEGORIES) do
+      buckets[cat.key] = {}
+    end
+
+    local emptyByFamily = {}
+    for _, btn in ipairs(buttons) do
+      local bagID = btn.GetBagID and btn:GetBagID() or (btn:GetParent() and btn:GetParent():GetID()) or 0
+      local slotID = btn:GetID()
+      local info = ns.GetContainerItemInfo(bagID, slotID)
+      local catKey, meta = ns:ClassifyBagSlot(bagID, slotID, info, setLookup)
+
+      local entry = {
+        button = btn,
+        bagID = bagID,
+        slotID = slotID,
+        itemID = info and info.itemID or nil,
+        stackCount = info and info.stackCount or 0,
+        catKey = catKey,
+        meta = meta,
+      }
+
+      if catKey == "empty" and db.compactEmpty then
+        local bagFamily = 0
+        if C_Container and C_Container.GetContainerNumFreeSlots then
+          local _, fam = C_Container.GetContainerNumFreeSlots(bagID)
+          bagFamily = fam or 0
+        elseif GetContainerNumFreeSlots then
+          local _, fam = GetContainerNumFreeSlots(bagID)
+          bagFamily = fam or 0
+        end
+        if not emptyByFamily[bagFamily] then
+          emptyByFamily[bagFamily] = true
+          table.insert(buckets["empty"], entry)
+        else
+          compactHiddenButtons[btn] = true
+          btn:Hide()
+        end
+      else
+        table.insert(buckets[catKey] or buckets["misc"], entry)
+      end
+    end
+
+    -- Ordena itens dentro de cada categoria e prepara fila ordenada
+    local pending = {}
+    for _, cat in ipairs(ns.CATEGORIES) do
+      local items = buckets[cat.key]
+      if items and #items > 0 then
+        SortBucketItems(cat.key, items)
+        local n = #items
+        table.insert(pending, {
+          cat = cat,
+          items = items,
+          fullWidth = n * btnW + (n - 1) * itemGap,
+        })
+      end
+    end
+
+    -- Empacotamento em linhas:
+    -- 1) No espaço restante da linha atual, encaixa apenas categorias que caibam por inteiro até o final.
+    -- 2) Se nenhuma categoria restante couber por inteiro na linha, quebra para a linha de baixo.
+    -- 3) Se uma categoria tiver mais itens do que a largura de uma linha, ela quebra normalmente para baixo.
+    local rows = { { segments = {}, usedWidth = 0, hasNewCategory = false } }
+    local currentRow = rows[1]
+
+    while #pending > 0 do
+      local chosenIndex = nil
+
+      if #currentRow.segments == 0 then
+        chosenIndex = 1
+      else
+        local remW = contentWidth - currentRow.usedWidth
+        for i = 1, #pending do
+          local cand = pending[i]
+          local skipForBottom = (i > 1) and (cand.cat.key == "empty" or cand.cat.key == "junk")
+          if not skipForBottom and (catGap + cand.fullWidth) <= (remW + 0.5) then
+            chosenIndex = i
+            break
+          end
+        end
+
+        if not chosenIndex then
+          currentRow = { segments = {}, usedWidth = 0, hasNewCategory = false }
+          table.insert(rows, currentRow)
+          chosenIndex = 1
+        end
+      end
+
+      local picked = table.remove(pending, chosenIndex)
+      local cat = picked.cat
+      local items = picked.items
+
+      local needGap = (#currentRow.segments > 0) and catGap or 0
+      local seg = {
+        category = cat,
+        totalCount = #items,
+        isStart = true,
+        startX = currentRow.usedWidth + needGap,
+        hasPrevOnRow = (#currentRow.segments > 0),
+        items = {},
+      }
+      currentRow.hasNewCategory = true
+      currentRow.usedWidth = seg.startX
+      table.insert(currentRow.segments, seg)
+
+      for _, item in ipairs(items) do
+        local itemNeed = (#seg.items > 0) and itemGap or 0
+        if currentRow.usedWidth + itemNeed + btnW > contentWidth + 0.5 then
+          currentRow = { segments = {}, usedWidth = 0, hasNewCategory = false }
+          table.insert(rows, currentRow)
+          seg = {
+            category = cat,
+            totalCount = #items,
+            isStart = false,
+            startX = 0,
+            hasPrevOnRow = false,
+            items = {},
+          }
+          table.insert(currentRow.segments, seg)
+          itemNeed = 0
+        end
+
+        local x = currentRow.usedWidth + itemNeed
+        table.insert(seg.items, { entry = item, x = x })
+        currentRow.usedWidth = x + btnW
+      end
+    end
+
+    -- Posicionamento final dos botões, títulos e divisores
+    local overlay = EnsureOverlay(frame)
+    overlay:Show()
+    activeLabels = 0
+    activeDividers = 0
+
+    local showLabels = db.showLabels ~= false
+    local showDividers = db.showDividers ~= false
+    local labelH = 13
+    local y = 0
+
+    for rIndex, row in ipairs(rows) do
+      if #row.segments > 0 then
+        if rIndex > 1 then
+          if row.hasNewCategory then
+            y = y + itemGap * 2
+          else
+            y = y + itemGap
+          end
+        end
+
+        local btnY = y
+        if showLabels and row.hasNewCategory then
+          btnY = y + labelH
+        end
+
+        for sIndex, seg in ipairs(row.segments) do
+          -- Separador vertical sutil no meio do espaçamento duplo entre categorias na mesma linha
+          if showDividers and seg.hasPrevOnRow then
+            local div = AcquireDivider(overlay)
+            div:ClearAllPoints()
+            local divX = metrics.leftMargin + seg.startX - (catGap / 2)
+            local divTop = metrics.topOffset + btnY + 3
+            div:SetSize(1, math.max(12, btnH - 6))
+            div:SetPoint("TOPLEFT", frame, "TOPLEFT", divX, -divTop)
+          end
+
+          -- Rótulo discreto acima do início de cada categoria na linha
+          if showLabels and seg.isStart then
+            local lbl = AcquireLabel(overlay)
+            lbl.frame:ClearAllPoints()
+            local nextSeg = row.segments[sIndex + 1]
+            local maxLblW = nextSeg and (nextSeg.startX - seg.startX - catGap + 2) or (contentWidth - seg.startX)
+            maxLblW = math.max(btnW, maxLblW)
+
+            lbl.frame:SetSize(maxLblW, labelH)
+            lbl.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", metrics.leftMargin + seg.startX, -(metrics.topOffset + y - 1))
+
+            local c = seg.category.color or { 1, 0.82, 0.2 }
+            lbl.text:SetTextColor(c[1], c[2], c[3], 0.95)
+            lbl.text:SetText(seg.category.label)
+            lbl.frame.catFullLabel = seg.category.fullLabel or seg.category.label
+            lbl.frame.catCount = seg.totalCount
+          end
+
+          -- Posiciona os botões da Blizzard mantendo 100% do comportamento nativo
+          for _, placed in ipairs(seg.items) do
+            local btn = placed.entry.button
+            btn:ClearAllPoints()
+            btn:SetPoint("TOPLEFT", frame, "TOPLEFT", metrics.leftMargin + placed.x, -(metrics.topOffset + btnY))
+            btn:Show()
+          end
+        end
+
+        y = btnY + btnH
+      end
+    end
+
+    HideAllPoolItems()
+
+    local finalW = math.max(metrics.minFrameWidth, metrics.leftMargin + contentWidth + metrics.rightMargin)
+    local finalH = metrics.topOffset + y + metrics.bottomOffset
+    if not InCombatLockdown() or not frame:IsProtected() then
+      frame:SetSize(finalW, finalH)
+      hasModifiedFrame = true
+    else
+      pendingCombatRefresh = true
+    end
+  end)
+
+  isLayingOut = false
+  if not ok and err then
+    -- Falha silenciosa segura para não travar a interface de bolsas
+    ns:Print("Aviso de layout: %s", tostring(err))
+  end
+end
+
+function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
+  local frame = GetCombinedFrame()
+  if not frame then return end
+  UpdateToggleButtonVisual()
+
+  local db = ns:GetDB()
+  if not db.enabled then
+    ClearOverlay()
+    RestoreCompactHidden(CollectValidButtons(frame))
+    if restoreBlizzardIfDisabled and hasModifiedFrame and frame:IsShown() then
+      hasModifiedFrame = false
+      if frame.UpdateFrameSize then frame:UpdateFrameSize() end
+      if frame.UpdateItems then frame:UpdateItems() end
+    end
+    return
+  end
+
+  if frame:IsShown() then
+    ApplyBagExplorerLayout()
+  end
+end
+
+function ns:InitBagLayout()
+  local frame = GetCombinedFrame()
+  if not frame then return end
+
+  local function HookMethod(obj, methodName, fn)
+    if obj and type(obj[methodName]) == "function" then
+      hooksecurefunc(obj, methodName, fn)
+    end
+  end
+
+  local function OnBlizzardGeometryUpdate()
+    if isLayingOut then return end
+    CaptureBlizzardMetrics(frame, false)
+    ApplyBagExplorerLayout()
+  end
+
+  HookMethod(frame, "UpdateFrameSize", OnBlizzardGeometryUpdate)
+  HookMethod(frame, "UpdateItemLayout", OnBlizzardGeometryUpdate)
+  HookMethod(frame, "Layout", OnBlizzardGeometryUpdate)
+  HookMethod(frame, "UpdateAddSlots", OnBlizzardGeometryUpdate)
+  HookMethod(frame, "UpdateItems", function()
+    if isLayingOut then return end
+    ApplyBagExplorerLayout()
+  end)
+
+  frame:HookScript("OnShow", function()
+    if not blizzMetrics then
+      CaptureBlizzardMetrics(frame, true)
+    end
+    ApplyBagExplorerLayout()
+  end)
+
+  if BackpackTokenFrame then
+    HookMethod(BackpackTokenFrame, "Update", function()
+      if frame:IsShown() then
+        C_Timer.After(0, function()
+          if frame:IsShown() and frame.UpdateFrameSize and not isLayingOut then
+            ApplyBagExplorerLayout()
+          end
+        end)
+      end
+    end)
+  end
+
+  local events = CreateFrame("Frame")
+  events:RegisterEvent("BAG_UPDATE_DELAYED")
+  events:RegisterEvent("EQUIPMENT_SETS_CHANGED")
+  events:RegisterEvent("QUEST_LOG_UPDATE")
+  events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+  events:RegisterEvent("PLAYER_REGEN_ENABLED")
+  events:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then
+      if pendingCombatRefresh then
+        pendingCombatRefresh = false
+        ns:RefreshBagLayout()
+      end
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+      if frame:IsShown() and not pendingItemInfoTimer then
+        pendingItemInfoTimer = C_Timer.NewTimer(0.05, function()
+          pendingItemInfoTimer = nil
+          if frame:IsShown() then
+            ApplyBagExplorerLayout()
+          end
+        end)
+      end
+    else
+      if frame:IsShown() then
+        ApplyBagExplorerLayout()
+      end
+    end
+  end)
+
+  if frame:IsShown() then
+    CaptureBlizzardMetrics(frame, true)
+    ApplyBagExplorerLayout()
+  end
+end
