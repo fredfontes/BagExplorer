@@ -1,2 +1,37 @@
 # BagExplorer
-WOW Forever bag organizer by category addon
+
+Addon para **World of Warcraft Forever** (`Interface: 16001`) que organiza visualmente a bolsa unificada padrão do jogo (`ContainerFrameCombinedBags`) por categorias e subdivisões de profissão/característica, preservando 100% da interface visual e das interações nativas do WoW (destaque de itens de missão ao selecionar quests ou passar o mouse sobre mobs, barra de pesquisa, arrastar/soltar, cliques, etc.).
+
+## Funcionalidades
+
+- **Organização em fluxo por categorias e profissões:**
+  - **Equipamentos:** Sets salvos, Ferramentas de Trabalho, Armas, Armaduras e Acessórios.
+  - **Missão:** Itens de Missão destacados em grupo próprio.
+  - **Materiais de Craft (subdivididos):** Tecidos, Couros, Minérios, Plantas, Gemas, Encantamento, Elementais, Engenharia, Culinária, Inscrição, Reagentes, outros materiais de criação e Receitas.
+  - **Consumíveis:** Poções/Elixires/Frascos, Comidas/Bebidas, Bandagens/Pergaminhos e outros consumíveis.
+  - **Outros:** Utilidades (Pedra de Regresso, chaves, munição, bolsas), Diversos, Lixo (cinza) e Espaços Vazios.
+- **Aproveitamento inteligente de espaço:** Quando sobra espaço no fim de uma linha, o addon busca categorias que caibam por inteiro até o final da linha; se nenhuma categoria restante couber por inteiro, inicia uma nova linha abaixo (categorias maiores que a largura da bolsa quebram normalmente para baixo), usando o espaçamento padrão entre itens e o **dobro** entre categorias.
+- **Botão rápido (`BE`):** No canto superior direito da bolsa unificada:
+  - **Clique esquerdo:** Liga ou desliga a organização.
+  - **Clique direito:** Mostra ou oculta os títulos das categorias.
+- **Contagem no Banco:** Ao abrir o banco, memoriza as quantidades por personagem e exibe `No banco: X` no tooltip dos itens.
+- **Último menor preço da Auction House:** Ao abrir a Auction House, realiza uma pesquisa rápida pelos itens negociáveis da sua bolsa e exibe no tooltip `Menor preço AH:` com o menor valor unitário registrado.
+
+---
+
+## Comandos no jogo (`/be` ou `/bagexplorer`)
+
+| Comando | Descrição |
+| --- | --- |
+| `/be` ou `/be help` | Lista todos os comandos disponíveis e o estado atual das opções. |
+| `/be toggle` (ou `/be on` / `/be off`) | Liga ou desliga a organização na bolsa unificada (restaura o layout padrão do WoW instantaneamente ao desligar). |
+| `/be labels` | Mostra ou oculta os títulos discretos acima das categorias. |
+| `/be dividers` | Mostra ou oculta os separadores verticais sutis entre categorias na mesma linha. |
+| `/be cols <auto\|8..20>` | Define a largura da bolsa em colunas (`auto` respeita a largura padrão do WoW). Ex.: `/be cols 12`. |
+| `/be gap <2..14>` | Define o espaçamento em pixels entre itens (padrão `5`; o espaçamento entre categorias é sempre o dobro). |
+| `/be compact` | Alterna o modo compacto de espaços vazios (mostra apenas 1 slot livre por tipo de bolsa). |
+| `/be ah` | Liga ou desliga o scan automático dos itens da bolsa ao abrir a Auction House. |
+| `/be scan` | Executa manualmente o scan rápido dos itens da bolsa (com a Auction House aberta). |
+| `/be quiet` | Silencia ou reativa as mensagens de status do scan da AH no chat. |
+| `/be combine` | Ativa a bolsa unificada padrão do WoW (`combinedBags`), caso esteja desativada. |
+| `/be reset` | Restaura as opções visuais e de scan para o padrão (mantém o histórico salvo do banco e da AH). |
