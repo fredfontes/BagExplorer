@@ -209,15 +209,25 @@ end
 
 function ns:GetBagIDs()
   local bags = {}
+  local seen = {}
   local maxBag = NUM_BAG_SLOTS or 4
   for b = 0, maxBag do
     table.insert(bags, b)
+    seen[b] = true
   end
-  if Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag then
-    local rb = Enum.BagIndex.ReagentBag
-    if rb > maxBag and self.GetContainerNumSlots(rb) > 0 then
-      table.insert(bags, rb)
+
+  local function AddExtraBag(bagID)
+    if bagID ~= nil and not seen[bagID] and self.GetContainerNumSlots(bagID) > 0 then
+      table.insert(bags, bagID)
+      seen[bagID] = true
     end
+  end
+
+  -- Aceita as bolsas adicionais existentes em cada variante do cliente.
+  if Enum and Enum.BagIndex then
+    AddExtraBag(Enum.BagIndex.ReagentBag)
+    AddExtraBag(Enum.BagIndex.Keyring)
+    AddExtraBag(Enum.BagIndex.KeyRing)
   end
   return bags
 end

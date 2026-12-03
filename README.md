@@ -11,6 +11,9 @@ Addon para **World of Warcraft Forever** (`Interface: 16001`) que organiza visua
   - **Consumíveis:** Poções/Elixires/Frascos, Comidas/Bebidas, Bandagens/Pergaminhos e outros consumíveis.
   - **Outros:** Utilidades (Pedra de Regresso, chaves, munição, bolsas), Diversos, Lixo (cinza) e Espaços Vazios.
 - **Aproveitamento inteligente de espaço:** Quando sobra espaço no fim de uma linha, o addon busca categorias que caibam por inteiro até o final da linha; se nenhuma categoria restante couber por inteiro, inicia uma nova linha abaixo (categorias maiores que a largura da bolsa quebram normalmente para baixo), usando o espaçamento padrão entre itens e o **dobro** entre categorias.
+- **Busca padrão do WoW:** Mantém a caixa de pesquisa nativa da bolsa unificada e reorganiza os resultados após a atualização do filtro, sem substituir o comportamento de busca do cliente.
+- **Altura estável:** O frame conserva as métricas originais do WoW; a altura passa a acompanhar as linhas efetivamente ocupadas pelos slots, sem crescer repetidamente ao abrir e fechar a bolsa.
+- **Bolsas especiais:** Inclui os slots adicionais presentes no frame unificado e reconhece IDs de bolsa de reagentes e chaveiro quando expostos pela API do cliente.
 - **Botão rápido (`BE`):** No canto superior direito da bolsa unificada:
   - **Clique esquerdo:** Liga ou desliga a organização.
   - **Clique direito:** Mostra ou oculta os títulos das categorias.

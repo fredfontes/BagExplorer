@@ -34,7 +34,9 @@ local function CollectValidButtons(frame)
     end
   end
 
-  if #list == 0 and frame.Items then
+  -- EnumerateValidItems pode omitir slots adicionais (ex.: bolsa de reagentes
+  -- ou chaveiro). Completa a lista com os botões realmente presentes no frame.
+  if frame.Items then
     for _, btn in ipairs(frame.Items) do
       if btn and (btn:IsShown() or compactHiddenButtons[btn]) and not seen[btn] then
         seen[btn] = true
@@ -48,6 +50,9 @@ end
 
 local function CaptureBlizzardMetrics(frame, force)
   if isLayingOut then return end
+  -- Nunca derive as métricas padrão do tamanho que o próprio addon já alterou.
+  -- Isso evita que cada abertura/fechamento acumule altura no frame.
+  if blizzMetrics then return end
   if not frame or not frame:IsShown() then return end
 
   local buttons = CollectValidButtons(frame)
@@ -89,28 +94,16 @@ local function CaptureBlizzardMetrics(frame, force)
   local contentW = math.max(btnW * 8, maxBtnRight - minBtnLeft)
   local frameW = math.max(frame:GetWidth() or 400, leftMargin + contentW + rightMargin)
 
-  if force or not blizzMetrics then
-    blizzMetrics = {
-      leftMargin = leftMargin,
-      rightMargin = rightMargin,
-      topOffset = topOffset,
-      bottomOffset = bottomOffset,
-      btnW = btnW,
-      btnH = btnH,
-      blizzContentWidth = contentW,
-      minFrameWidth = frameW,
-    }
-  else
-    -- Atualiza apenas offsets dinâmicos (ex: barra de moedas/tokens embaixo ou searchbox no topo)
-    blizzMetrics.topOffset = topOffset
-    blizzMetrics.bottomOffset = bottomOffset
-    blizzMetrics.leftMargin = leftMargin
-    blizzMetrics.rightMargin = rightMargin
-    blizzMetrics.btnW = btnW
-    blizzMetrics.btnH = btnH
-    blizzMetrics.blizzContentWidth = contentW
-    blizzMetrics.minFrameWidth = frameW
-  end
+  blizzMetrics = {
+    leftMargin = leftMargin,
+    rightMargin = rightMargin,
+    topOffset = topOffset,
+    bottomOffset = bottomOffset,
+    btnW = btnW,
+    btnH = btnH,
+    blizzContentWidth = contentW,
+    minFrameWidth = frameW,
+  }
 end
 
 local function EnsureOverlay(frame)
@@ -607,6 +600,23 @@ function ns:InitBagLayout()
     if isLayingOut then return end
     ApplyBagExplorerLayout()
   end)
+
+  -- A busca continua sendo a caixa nativa do WoW; apenas reposicionamos os
+  -- slots depois que o filtro nativo termina de atualizar os itens.
+  local hookedSearchBoxes = setmetatable({}, { __mode = "k" })
+  local function HookSearchBox(searchBox)
+    if not searchBox or hookedSearchBoxes[searchBox] then return end
+    hookedSearchBoxes[searchBox] = true
+    searchBox:HookScript("OnTextChanged", function()
+      C_Timer.After(0, function()
+        if frame:IsShown() and not isLayingOut then
+          ApplyBagExplorerLayout()
+        end
+      end)
+    end)
+  end
+  HookSearchBox(frame.SearchBox)
+  HookSearchBox(frame.searchBox)
 
   frame:HookScript("OnShow", function()
     if not blizzMetrics then
