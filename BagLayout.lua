@@ -68,6 +68,47 @@ local function CanMergeReagentFrame(frame)
   return true
 end
 
+local function RefreshNativeReagentFrame(reagent)
+  if not reagent or (InCombatLockdown and InCombatLockdown()) then return end
+  if type(reagent.UpdateFrameSize) == "function" then
+    pcall(reagent.UpdateFrameSize, reagent)
+  end
+  if type(reagent.UpdateItems) == "function" then
+    pcall(reagent.UpdateItems, reagent)
+  elseif type(ContainerFrame_Update) == "function" then
+    pcall(ContainerFrame_Update, reagent)
+  end
+  if type(reagent.UpdateItemLayout) == "function" then
+    pcall(reagent.UpdateItemLayout, reagent)
+  elseif type(reagent.Layout) == "function" then
+    pcall(reagent.Layout, reagent)
+  end
+end
+
+local function GetWatchedCurrencyCount()
+  local tokenFrame = BackpackTokenFrame
+  if not tokenFrame then return 0 end
+  if type(tokenFrame.GetNumWatchedTokens) == "function" then
+    local ok, count = pcall(tokenFrame.GetNumWatchedTokens, tokenFrame)
+    if ok and tonumber(count) then return math.max(0, tonumber(count)) end
+  end
+  if type(GetNumWatchedTokens) == "function" then
+    local ok, count = pcall(GetNumWatchedTokens)
+    if ok and tonumber(count) then return math.max(0, tonumber(count)) end
+  end
+  return math.max(0, tonumber(tokenFrame.numWatchedTokens) or 0)
+end
+
+local function GetWatchedCurrencyFooterHeight()
+  local tokenFrame = BackpackTokenFrame
+  if not tokenFrame or not tokenFrame.IsShown or not tokenFrame:IsShown() or GetWatchedCurrencyCount() <= 0 then
+    return 0
+  end
+  local height = tokenFrame.GetHeight and tonumber(tokenFrame:GetHeight()) or 0
+  if height <= 0 then height = 24 end
+  return height + 10
+end
+
 local function RememberReagentAnchors()
   local reagent = GetReagentFrame()
   if not reagent or not reagent.Items then return end
@@ -630,7 +671,8 @@ local function ApplyBagExplorerLayout()
     HideAllPoolItems()
 
     local finalW = math.max(metrics.minFrameWidth, metrics.leftMargin + contentWidth + metrics.rightMargin)
-    local finalH = metrics.topOffset + y + metrics.bottomOffset
+    local bottomOffset = math.max(metrics.bottomOffset, GetWatchedCurrencyFooterHeight())
+    local finalH = metrics.topOffset + y + bottomOffset
     if not InCombatLockdown() or not frame:IsProtected() then
       frame:SetSize(finalW, finalH)
       hasModifiedFrame = true
@@ -660,8 +702,20 @@ local function EnsureAddonOpenedReagentWindow(frame)
   local reagent = GetReagentFrame()
   if not reagent then return end
   if reagent:IsShown() then
-    pendingReagentOpen = false
     reagentWindowLinkedToCombined = true
+    if InCombatLockdown and InCombatLockdown() then
+      pendingReagentOpen = true
+      return
+    end
+    pendingReagentOpen = false
+    RefreshNativeReagentFrame(reagent)
+    C_Timer.After(0, function()
+      if frame:IsShown() and reagent:IsShown() and ns:GetDB().enabled then
+        RefreshNativeReagentFrame(reagent)
+        CaptureBlizzardMetrics(frame, false)
+        ApplyBagExplorerLayout()
+      end
+    end)
     return
   end
   pendingReagentOpen = true
@@ -671,8 +725,10 @@ local function EnsureAddonOpenedReagentWindow(frame)
   pendingReagentOpen = false
   reagentWindowLinkedToCombined = true
   reagent:Show()
+  RefreshNativeReagentFrame(reagent)
   C_Timer.After(0, function()
     if frame:IsShown() and reagent:IsShown() and ns:GetDB().enabled then
+      RefreshNativeReagentFrame(reagent)
       CaptureBlizzardMetrics(frame, false)
       ApplyBagExplorerLayout()
     end
@@ -747,6 +803,21 @@ function ns:InitBagLayout()
     if isLayingOut then return end
     ApplyBagExplorerLayout()
   end)
+
+  local reagent = GetReagentFrame()
+  local function OnReagentContentsUpdated()
+    if isLayingOut then return end
+    C_Timer.After(0, function()
+      if frame:IsShown() and reagent and reagent:IsShown() then
+        CaptureBlizzardMetrics(frame, false)
+        ApplyBagExplorerLayout()
+      end
+    end)
+  end
+  HookMethod(reagent, "UpdateFrameSize", OnReagentContentsUpdated)
+  HookMethod(reagent, "UpdateItems", OnReagentContentsUpdated)
+  HookMethod(reagent, "UpdateItemLayout", OnReagentContentsUpdated)
+  HookMethod(reagent, "Layout", OnReagentContentsUpdated)
 
   -- A busca continua sendo a caixa nativa do WoW; apenas reposicionamos os
   -- slots depois que o filtro nativo termina de atualizar os itens.

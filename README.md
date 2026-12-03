@@ -12,7 +12,8 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
   - **Outros:** Utilidades (Pedra de Regresso, chaves, munição, bolsas), Diversos, Lixo (cinza) e Espaços Vazios.
 - **Aproveitamento inteligente de espaço:** Quando sobra espaço no fim de uma linha, o addon busca categorias que caibam por inteiro até o final da linha; se nenhuma categoria restante couber por inteiro, inicia uma nova linha abaixo (categorias maiores que a largura da bolsa quebram normalmente para baixo), usando o espaçamento padrão entre itens, categorias e linhas.
 - **Busca padrão do WoW:** Mantém a caixa de pesquisa nativa da bolsa unificada e reorganiza os resultados após a atualização do filtro, sem substituir o comportamento de busca do cliente.
-- **Bolsa de reagentes integrada:** Os itens do slot de reagentes entram nas mesmas categorias da mochila unificada; a altura da janela considera também as linhas ocupadas por esses slots.
+- **Bolsa de reagentes integrada:** O addon solicita a atualização nativa do frame de reagentes ao abrir e reorganiza novamente os botões quando o cliente termina a atualização; os slots entram nas mesmas categorias da mochila unificada.
+- **Moedas acompanhadas:** Preserva os contadores nativos da mochila para moedas escolhidas no cliente, como pontos de honra, e reserva no rodapé o espaço necessário para o quadro visível.
 - **Altura estável:** O frame conserva as métricas originais do WoW; a altura passa a acompanhar as linhas efetivamente ocupadas pelos slots, sem crescer repetidamente ao abrir e fechar a bolsa.
 - **Bolsas especiais:** Inclui os slots adicionais presentes no frame unificado e reconhece os IDs de bolsa de reagentes e chaveiro quando expostos pela API do cliente. A bolsa de reagentes é incorporada quando a mochila unificada está aberta, seja acionada por B ou por Shift+B.
 - **Botão rápido (`BE`):** No canto superior direito da bolsa unificada:
@@ -41,4 +42,6 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
 
 ## Bolsa única e reagentes
 
-O Forever mantém a bolsa de reagentes em uma janela Blizzard separada. Com a bolsa unificada ativa, abrir a mochila com **B** faz o BagExplorer abrir também a janela nativa de reagentes e incluir todos os slots no mesmo layout categorizado. **Shift+B** pode abrir as janelas nativas do cliente; quando isso ocorre, o BagExplorer reconhece a janela de reagentes já visível e a integra à mesma bolsa categorizada. Ao fechar a mochila unificada, a janela associada de reagentes também é fechada. A busca continua sendo a caixa nativa do WoW, e desativar a organização restaura os anchors originais da janela de reagentes.
+O Forever mantém a bolsa de reagentes em uma janela Blizzard separada. Com a bolsa unificada ativa, abrir a mochila com **B** faz o BagExplorer abrir a janela nativa de reagentes, solicitar a atualização dos botões e reaplicar o layout após a atualização do cliente. **Shift+B** pode abrir as janelas nativas do cliente; nesse caso, o addon também atualiza e integra o frame já visível. Ao fechar a mochila unificada, a janela associada de reagentes é fechada. A busca continua sendo a caixa nativa do WoW, e desativar a organização restaura os anchors originais da janela de reagentes.
+
+Os contadores de moedas continuam sendo os widgets nativos do cliente. Ao acompanhar moedas nas opções do WoW (por exemplo, pontos de honra), a bolsa reserva o rodapé de acordo com a altura atual do quadro nativo, sem substituir os contadores nem misturá-los às categorias de itens.
