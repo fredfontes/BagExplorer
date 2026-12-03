@@ -6,9 +6,8 @@ local PREFIX = "|cff00ccffBagExplorer:|r "
 ns.DEFAULTS = {
   enabled = true,
   showLabels = true,
-  showDividers = true,
   columns = 0, -- 0 = respeita a largura padrão do WoW
-  itemGap = 5, -- espaçamento padrão do WoW entre itens (categorias usam itemGap * 2)
+  itemGap = 5, -- espaçamento padrão do WoW entre itens e categorias
   compactEmpty = false,
   autoScanAH = true,
   scanQuiet = false,
@@ -237,9 +236,8 @@ local function PrintHelp()
   ns:Print("Comandos disponíveis (/be ou /bagexplorer):")
   print("  |cffFFD100/be toggle|r - Liga/desliga a organização (" .. (db.enabled and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
   print("  |cffFFD100/be labels|r - Mostra/oculta títulos das categorias (" .. (db.showLabels and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
-  print("  |cffFFD100/be dividers|r - Mostra/oculta separadores entre categorias (" .. (db.showDividers and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
   print("  |cffFFD100/be cols <auto|8..18>|r - Largura em colunas (atual: " .. (db.columns == 0 and "auto" or tostring(db.columns)) .. ")")
-  print("  |cffFFD100/be gap <3..12>|r - Espaçamento entre itens; categorias usam o dobro (atual: " .. tostring(db.itemGap) .. ")")
+  print("  |cffFFD100/be gap <3..12>|r - Espaçamento entre itens e categorias (atual: " .. tostring(db.itemGap) .. ")")
   print("  |cffFFD100/be compact|r - Compacta espaços vazios (" .. (db.compactEmpty and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
   print("  |cffFFD100/be ah|r - Auto-scan rápido ao abrir a AH (" .. (db.autoScanAH and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
   print("  |cffFFD100/be scan|r - Executa scan rápido da bolsa na AH agora")
@@ -272,10 +270,6 @@ SlashCmdList["BAGEXPLORER"] = function(msg)
     db.showLabels = not db.showLabels
     ns:Print("Títulos de categoria %s.", db.showLabels and "|cff00ff00ativados|r" or "|cffff4444ocultos|r")
     if ns.RefreshBagLayout then ns:RefreshBagLayout() end
-  elseif cmd == "dividers" or cmd == "divider" then
-    db.showDividers = not db.showDividers
-    ns:Print("Separadores entre categorias %s.", db.showDividers and "|cff00ff00ativados|r" or "|cffff4444ocultos|r")
-    if ns.RefreshBagLayout then ns:RefreshBagLayout() end
   elseif cmd == "cols" or cmd == "col" or cmd == "columns" then
     if arg == "auto" or arg == "0" then
       db.columns = 0
@@ -295,7 +289,7 @@ SlashCmdList["BAGEXPLORER"] = function(msg)
     local n = tonumber(arg)
     if n and n >= 2 and n <= 14 then
       db.itemGap = math.floor(n)
-      ns:Print("Espaçamento entre itens: %dpx (entre categorias: %dpx).", db.itemGap, db.itemGap * 2)
+      ns:Print("Espaçamento entre itens e categorias: %dpx.", db.itemGap)
       if ns.RefreshBagLayout then ns:RefreshBagLayout() end
     else
       ns:Print("Uso: /be gap <2..14>")

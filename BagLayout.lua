@@ -10,9 +10,7 @@ local overlayFrame = nil
 local toggleButton = nil
 
 local labelPool = {}
-local dividerPool = {}
 local activeLabels = 0
-local activeDividers = 0
 
 -- Mantém referência fraca de botões ocultos por compactEmpty para não escrever em frames da Blizzard
 local compactHiddenButtons = setmetatable({}, { __mode = "k" })
@@ -220,30 +218,14 @@ local function AcquireLabel(parent)
   return entry
 end
 
-local function AcquireDivider(parent)
-  activeDividers = activeDividers + 1
-  local tex = dividerPool[activeDividers]
-  if not tex then
-    tex = parent:CreateTexture(nil, "ARTWORK")
-    tex:SetColorTexture(0.9, 0.82, 0.55, 0.28)
-    dividerPool[activeDividers] = tex
-  end
-  tex:Show()
-  return tex
-end
-
 local function HideAllPoolItems()
   for i = activeLabels + 1, #labelPool do
     labelPool[i].frame:Hide()
-  end
-  for i = activeDividers + 1, #dividerPool do
-    dividerPool[i]:Hide()
   end
 end
 
 local function ClearOverlay()
   activeLabels = 0
-  activeDividers = 0
   HideAllPoolItems()
   if overlayFrame then
     overlayFrame:Hide()
@@ -467,14 +449,12 @@ local function ApplyBagExplorerLayout()
       end
     end
 
-    -- Posicionamento final dos botões, títulos e divisores
+    -- Posicionamento final dos botões e títulos
     local overlay = EnsureOverlay(frame)
     overlay:Show()
     activeLabels = 0
-    activeDividers = 0
 
     local showLabels = db.showLabels ~= false
-    local showDividers = db.showDividers ~= false
     local labelH = 13
     local y = 0
 
@@ -490,16 +470,6 @@ local function ApplyBagExplorerLayout()
         end
 
         for sIndex, seg in ipairs(row.segments) do
-          -- Separador vertical sutil no meio do espaçamento padrão entre categorias na mesma linha
-          if showDividers and seg.hasPrevOnRow then
-            local div = AcquireDivider(overlay)
-            div:ClearAllPoints()
-            local divX = metrics.leftMargin + seg.startX - (catGap / 2)
-            local divTop = metrics.topOffset + btnY + 3
-            div:SetSize(1, math.max(12, btnH - 6))
-            div:SetPoint("TOPLEFT", frame, "TOPLEFT", divX, -divTop)
-          end
-
           -- Rótulo discreto acima do início de cada categoria na linha
           if showLabels and seg.isStart then
             local lbl = AcquireLabel(overlay)

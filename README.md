@@ -10,7 +10,7 @@ Addon para **World of Warcraft Forever** (`Interface: 16001`) que organiza visua
   - **Materiais de Craft (subdivididos):** Tecidos, Couros, Minérios, Plantas, Gemas, Encantamento, Elementais, Engenharia, Culinária, Inscrição, Reagentes, outros materiais de criação e Receitas.
   - **Consumíveis:** Poções/Elixires/Frascos, Comidas/Bebidas, Bandagens/Pergaminhos e outros consumíveis.
   - **Outros:** Utilidades (Pedra de Regresso, chaves, munição, bolsas), Diversos, Lixo (cinza) e Espaços Vazios.
-- **Aproveitamento inteligente de espaço:** Quando sobra espaço no fim de uma linha, o addon busca categorias que caibam por inteiro até o final da linha; se nenhuma categoria restante couber por inteiro, inicia uma nova linha abaixo (categorias maiores que a largura da bolsa quebram normalmente para baixo), usando o mesmo espaçamento padrão entre itens e categorias.
+- **Aproveitamento inteligente de espaço:** Quando sobra espaço no fim de uma linha, o addon busca categorias que caibam por inteiro até o final da linha; se nenhuma categoria restante couber por inteiro, inicia uma nova linha abaixo (categorias maiores que a largura da bolsa quebram normalmente para baixo), usando o espaçamento padrão entre itens, categorias e linhas.
 - **Busca padrão do WoW:** Mantém a caixa de pesquisa nativa da bolsa unificada e reorganiza os resultados após a atualização do filtro, sem substituir o comportamento de busca do cliente.
 - **Altura estável:** O frame conserva as métricas originais do WoW; a altura passa a acompanhar as linhas efetivamente ocupadas pelos slots, sem crescer repetidamente ao abrir e fechar a bolsa.
 - **Bolsas especiais:** Inclui os slots adicionais presentes no frame unificado e reconhece IDs de bolsa de reagentes e chaveiro quando expostos pela API do cliente.
@@ -29,7 +29,6 @@ Addon para **World of Warcraft Forever** (`Interface: 16001`) que organiza visua
 | `/be` ou `/be help` | Lista todos os comandos disponíveis e o estado atual das opções. |
 | `/be toggle` (ou `/be on` / `/be off`) | Liga ou desliga a organização na bolsa unificada (restaura o layout padrão do WoW instantaneamente ao desligar). |
 | `/be labels` | Mostra ou oculta os títulos discretos acima das categorias. |
-| `/be dividers` | Mostra ou oculta os separadores verticais sutis entre categorias na mesma linha. |
 | `/be cols <auto\|8..20>` | Define a largura da bolsa em colunas (`auto` respeita a largura padrão do WoW). Ex.: `/be cols 12`. |
 | `/be gap <2..14>` | Define o espaçamento em pixels entre itens e categorias (padrão `5`). |
 | `/be compact` | Alterna o modo compacto de espaços vazios (mostra apenas 1 slot livre por tipo de bolsa). |
