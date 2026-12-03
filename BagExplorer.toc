@@ -3,7 +3,7 @@
 ## Notes: Organizes Blizzard's combined bag by item categories and professions, with bank counts and AH price history in tooltips.
 ## Notes-ptBR: Organiza a bolsa unificada padrão do WoW por categorias e profissões, com contagem do banco e último menor preço da AH no tooltip.
 ## Author: BagExplorer
-## Version: 1.0.1
+## Version: 1.0.2
 ## SavedVariables: BagExplorerDB
 ## OptionalDeps: Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08

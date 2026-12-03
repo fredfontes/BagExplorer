@@ -327,7 +327,7 @@ local function ApplyBagExplorerLayout()
     local btnW = metrics.btnW
     local btnH = metrics.btnH
     local itemGap = db.itemGap or 5
-    local catGap = itemGap * 2
+    local catGap = itemGap
 
     local contentWidth
     if db.columns and db.columns > 0 then
@@ -481,11 +481,7 @@ local function ApplyBagExplorerLayout()
     for rIndex, row in ipairs(rows) do
       if #row.segments > 0 then
         if rIndex > 1 then
-          if row.hasNewCategory then
-            y = y + itemGap * 2
-          else
-            y = y + itemGap
-          end
+          y = y + itemGap
         end
 
         local btnY = y
@@ -494,7 +490,7 @@ local function ApplyBagExplorerLayout()
         end
 
         for sIndex, seg in ipairs(row.segments) do
-          -- Separador vertical sutil no meio do espaçamento duplo entre categorias na mesma linha
+          -- Separador vertical sutil no meio do espaçamento padrão entre categorias na mesma linha
           if showDividers and seg.hasPrevOnRow then
             local div = AcquireDivider(overlay)
             div:ClearAllPoints()
