@@ -1,6 +1,6 @@
 # BagExplorer
 
-Addon para **World of Warcraft Forever** (`Interface: 16001`) que organiza visualmente a bolsa unificada padrão do jogo (`ContainerFrameCombinedBags`) por categorias e subdivisões de profissão/característica, preservando 100% da interface visual e das interações nativas do WoW (destaque de itens de missão ao selecionar quests ou passar o mouse sobre mobs, barra de pesquisa, arrastar/soltar, cliques, etc.).
+Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unificada padrão do jogo por categorias e subdivisões de profissão/característica, preservando 100% da interface visual e das interações nativas do WoW (destaque de itens de missão ao selecionar quests ou passar o mouse sobre mobs, barra de pesquisa, arrastar/soltar, cliques, etc.).
 
 ## Funcionalidades
 
