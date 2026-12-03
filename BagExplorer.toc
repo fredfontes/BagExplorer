@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cff00ccffBagExplorer|r
-## Notes: Organizes Blizzard's combined bag and reagent bag by item categories and professions, with bank counts and AH price history in tooltips.
-## Notes-ptBR: Organiza a bolsa unificada e a bolsa de reagentes do WoW por categorias e profissões, com contagem do banco e último menor preço da AH no tooltip.
+## Notes: Organizes Blizzard's combined bag and automatically opens the reagent bag to include its slots by item categories and professions.
+## Notes-ptBR: Organiza a bolsa unificada e abre a bolsa de reagentes automaticamente para incluir seus slots nas categorias existentes.
 ## Author: BagExplorer
-## Version: 1.0.4
+## Version: 1.0.5
 ## SavedVariables: BagExplorerDB
 ## OptionalDeps: Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08

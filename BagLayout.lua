@@ -20,6 +20,9 @@ local compactHiddenButtons = setmetatable({}, { __mode = "k" })
 local reagentWindowOriginalPoints = nil
 local reagentButtonOriginalPoints = setmetatable({}, { __mode = "k" })
 local reagentWindowParked = false
+local reagentWindowLinkedToCombined = false
+local pendingReagentOpen = false
+local pendingReagentClose = false
 
 local function GetCombinedFrame()
   return _G.ContainerFrameCombinedBags
@@ -105,6 +108,22 @@ local function RestoreReagentWindow()
   reagentButtonOriginalPoints = setmetatable({}, { __mode = "k" })
   reagentWindowOriginalPoints = nil
   reagentWindowParked = false
+end
+
+local function HideLinkedReagentWindow()
+  pendingReagentOpen = false
+  if not reagentWindowLinkedToCombined then return end
+  if InCombatLockdown and InCombatLockdown() then
+    pendingReagentClose = true
+    return
+  end
+  local reagent = GetReagentFrame()
+  RestoreReagentWindow()
+  if reagent and reagent:IsShown() then
+    reagent:Hide()
+  end
+  reagentWindowLinkedToCombined = false
+  pendingReagentClose = false
 end
 
 local function CollectValidButtons(frame, includeReagents)
@@ -378,7 +397,11 @@ local function ApplyBagExplorerLayout()
   if not db.enabled then
     ClearOverlay()
     RestoreCompactHidden(CollectValidButtons(frame, true))
-    RestoreReagentWindow()
+    if reagentWindowLinkedToCombined then
+      HideLinkedReagentWindow()
+    else
+      RestoreReagentWindow()
+    end
     return
   end
 
@@ -388,6 +411,7 @@ local function ApplyBagExplorerLayout()
   local ok, err = pcall(function()
     if CanMergeReagentFrame(frame) then
       RememberReagentAnchors()
+      reagentWindowLinkedToCombined = true
     end
     local buttons = CollectValidButtons(frame, true)
     if #buttons == 0 then
@@ -628,6 +652,33 @@ local function ApplyBagExplorerLayout()
   end
 end
 
+local function EnsureAddonOpenedReagentWindow(frame)
+  if not frame or not frame:IsShown() or not ns:GetDB().enabled then
+    pendingReagentOpen = false
+    return
+  end
+  local reagent = GetReagentFrame()
+  if not reagent then return end
+  if reagent:IsShown() then
+    pendingReagentOpen = false
+    reagentWindowLinkedToCombined = true
+    return
+  end
+  pendingReagentOpen = true
+  if InCombatLockdown and InCombatLockdown() then return end
+
+  pendingReagentClose = false
+  pendingReagentOpen = false
+  reagentWindowLinkedToCombined = true
+  reagent:Show()
+  C_Timer.After(0, function()
+    if frame:IsShown() and reagent:IsShown() and ns:GetDB().enabled then
+      CaptureBlizzardMetrics(frame, false)
+      ApplyBagExplorerLayout()
+    end
+  end)
+end
+
 function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
   local frame = GetCombinedFrame()
   if not frame then return end
@@ -637,7 +688,11 @@ function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
   if not db.enabled then
     ClearOverlay()
     RestoreCompactHidden(CollectValidButtons(frame, true))
-    RestoreReagentWindow()
+    if reagentWindowLinkedToCombined then
+      HideLinkedReagentWindow()
+    else
+      RestoreReagentWindow()
+    end
     if restoreBlizzardIfDisabled and hasModifiedFrame and frame:IsShown() then
       hasModifiedFrame = false
       if frame.UpdateFrameSize then frame:UpdateFrameSize() end
@@ -711,14 +766,21 @@ function ns:InitBagLayout()
   HookSearchBox(frame.searchBox)
 
   frame:HookScript("OnShow", function()
+    pendingReagentClose = false
     if not blizzMetrics then
       CaptureBlizzardMetrics(frame, true)
     end
     ApplyBagExplorerLayout()
+    C_Timer.After(0, function()
+      EnsureAddonOpenedReagentWindow(frame)
+    end)
   end)
 
   frame:HookScript("OnHide", function()
-    if reagentWindowParked then
+    pendingReagentOpen = false
+    if reagentWindowLinkedToCombined then
+      HideLinkedReagentWindow()
+    elseif reagentWindowParked then
       RestoreReagentWindow()
     end
   end)
@@ -762,6 +824,11 @@ function ns:InitBagLayout()
         pendingCombatRefresh = false
         ns:RefreshBagLayout()
       end
+      if pendingReagentClose then
+        HideLinkedReagentWindow()
+      elseif pendingReagentOpen and frame:IsShown() then
+        EnsureAddonOpenedReagentWindow(frame)
+      end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
       if frame:IsShown() and not pendingItemInfoTimer then
         pendingItemInfoTimer = C_Timer.NewTimer(0.05, function()
@@ -781,5 +848,8 @@ function ns:InitBagLayout()
   if frame:IsShown() then
     CaptureBlizzardMetrics(frame, true)
     ApplyBagExplorerLayout()
+    C_Timer.After(0, function()
+      EnsureAddonOpenedReagentWindow(frame)
+    end)
   end
 end
