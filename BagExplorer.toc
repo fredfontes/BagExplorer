@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cff00ccffBagExplorer|r
-## Notes: Organizes Blizzard's combined bag, refreshes reagent slots, and reserves space for watched currencies.
-## Notes-ptBR: Organiza a bolsa unificada, atualiza os slots de reagentes e reserva espaço para moedas acompanhadas.
+## Notes: Organizes Blizzard's combined bag, refreshes reagent slots, reserves space for watched currencies, and highlights unmet item requirements.
+## Notes-ptBR: Organiza a bolsa unificada, atualiza os slots de reagentes, reserva espaço para moedas acompanhadas e destaca itens com requisitos não atendidos.
 ## Author: BagExplorer
-## Version: 1.0.7
+## Version: 1.0.8
 ## SavedVariables: BagExplorerDB
 ## OptionalDeps: Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
