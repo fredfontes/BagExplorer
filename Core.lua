@@ -174,6 +174,29 @@ function ns.GetItemInfo(item)
   end
 end
 
+-- Usa a cor nativa das linhas do tooltip: ao contrário de IsUsableItem,
+-- isso também detecta requisitos de profissão que a API pode não reportar.
+local function IsRequirementColorRed(color)
+  return color and color.r and color.g and color.b
+    and color.r >= 0.85 and color.g <= 0.25 and color.b <= 0.25
+end
+
+function ns.IsItemRequirementUnmet(bagID, slotID, containerInfo)
+  local itemInfo = containerInfo or ns.GetContainerItemInfo(bagID, slotID)
+  if not itemInfo or (not itemInfo.itemID and not itemInfo.hyperlink) then return false end
+  if not C_TooltipInfo or type(C_TooltipInfo.GetBagItem) ~= "function" then return false end
+
+  local ok, tooltip = pcall(C_TooltipInfo.GetBagItem, bagID, slotID)
+  if not ok or not tooltip or type(tooltip.lines) ~= "table" then return false end
+
+  for _, line in ipairs(tooltip.lines) do
+    if IsRequirementColorRed(line.leftColor) or IsRequirementColorRed(line.rightColor) then
+      return true
+    end
+  end
+  return false
+end
+
 function ns.IsBagSlotBound(bagID, slotID, containerInfo)
   if containerInfo and containerInfo.isBound then
     return true
