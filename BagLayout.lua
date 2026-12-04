@@ -12,16 +12,9 @@ local toggleButton = nil
 local labelPool = {}
 local activeLabels = 0
 
--- Mantém referência fraca de botões ocultos por compactEmpty para não escrever em frames da Blizzard
+-- Os botões de reagentes são cópias do template nativo, ligados diretamente à bag ID.
 local compactHiddenButtons = setmetatable({}, { __mode = "k" })
-
--- A bolsa de reagentes usa uma janela Blizzard separada (ContainerFrame6).
--- Guardamos seus anchors nativos para restaurá-los ao desativar o layout.
-local reagentWindowOriginalPoints = nil
-local reagentButtonOriginalPoints = setmetatable({}, { __mode = "k" })
-local reagentWindowParked = false
-local reagentWindowLinkedToCombined = false
-local pendingReagentOpen = false
+local reagentButtons = {}
 local pendingReagentClose = false
 
 local function GetCombinedFrame()
@@ -48,41 +41,87 @@ local function RestoreFramePoints(frame, points)
   end
 end
 
+local function GetReagentBagID()
+  return (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
+end
+
 local function GetReagentFrame()
   return _G.ContainerFrame6
 end
 
-local function CanMergeReagentFrame(frame)
-  local reagent = GetReagentFrame()
-  if not frame or not reagent or not reagent:IsShown() or not reagent.Items then
-    return false
-  end
-  if InCombatLockdown and InCombatLockdown() then
-    if (frame.IsProtected and frame:IsProtected()) or (reagent.IsProtected and reagent:IsProtected()) then
-      return false
+local function RefreshReagentButton(btn)
+  local bagID, slotID = GetReagentBagID(), btn:GetID()
+  local info = ns.GetContainerItemInfo(bagID, slotID)
+  if info then
+    SetItemButtonTexture(btn, info.iconFileID)
+    SetItemButtonCount(btn, info.stackCount or 0)
+    SetItemButtonDesaturated(btn, info.isLocked and true or false)
+    if SetItemButtonQuality then
+      SetItemButtonQuality(btn, info.quality, info.hyperlink)
     end
-    for _, btn in ipairs(reagent.Items) do
-      if btn and btn.IsProtected and btn:IsProtected() then return false end
+    if btn.SetMatchesSearch then
+      btn:SetMatchesSearch(not info.isFiltered)
+    elseif btn.searchOverlay then
+      btn.searchOverlay:SetShown(info.isFiltered and true or false)
     end
+  else
+    SetItemButtonTexture(btn, nil)
+    SetItemButtonCount(btn, 0)
+    SetItemButtonDesaturated(btn, false)
+    if SetItemButtonQuality then SetItemButtonQuality(btn, nil) end
+    if btn.SetMatchesSearch then btn:SetMatchesSearch(true) end
+    if btn.searchOverlay then btn.searchOverlay:Hide() end
   end
-  return true
+
+  local cooldown = btn.Cooldown or btn.cooldown or _G[btn:GetName() .. "Cooldown"]
+  if cooldown and CooldownFrame_Set then
+    local start, duration, enable = 0, 0, 0
+    if C_Container and C_Container.GetContainerItemCooldown then
+      start, duration, enable = C_Container.GetContainerItemCooldown(bagID, slotID)
+    elseif GetContainerItemCooldown then
+      start, duration, enable = GetContainerItemCooldown(bagID, slotID)
+    end
+    CooldownFrame_Set(cooldown, start or 0, duration or 0, enable)
+  end
 end
 
-local function RefreshNativeReagentFrame(reagent)
-  if not reagent or (InCombatLockdown and InCombatLockdown()) then return end
-  if type(reagent.UpdateFrameSize) == "function" then
-    pcall(reagent.UpdateFrameSize, reagent)
+local function GetReagentSlotButtons(frame)
+  local bagID = GetReagentBagID()
+  local slotCount = ns.GetContainerNumSlots(bagID)
+  for slotID = 1, slotCount do
+    local btn = reagentButtons[slotID]
+    if not btn then
+      btn = CreateFrame("ItemButton", "BagExplorerReagentItem" .. slotID, frame, "ContainerFrameItemButtonTemplate")
+      btn:SetID(slotID)
+      if btn.SetBagID then btn:SetBagID(bagID) else btn.bagID = bagID end
+      btn:SetSize(37, 37)
+      btn:SetFrameLevel(frame:GetFrameLevel() + 5)
+      reagentButtons[slotID] = btn
+    end
+    btn:SetSize((blizzMetrics and blizzMetrics.btnW) or 37, (blizzMetrics and blizzMetrics.btnH) or 37)
+    RefreshReagentButton(btn)
   end
-  if type(reagent.UpdateItems) == "function" then
-    pcall(reagent.UpdateItems, reagent)
-  elseif type(ContainerFrame_Update) == "function" then
-    pcall(ContainerFrame_Update, reagent)
+  for slotID = slotCount + 1, #reagentButtons do
+    reagentButtons[slotID]:Hide()
   end
-  if type(reagent.UpdateItemLayout) == "function" then
-    pcall(reagent.UpdateItemLayout, reagent)
-  elseif type(reagent.Layout) == "function" then
-    pcall(reagent.Layout, reagent)
+  return reagentButtons, slotCount
+end
+
+local function HideReagentButtons()
+  for _, btn in ipairs(reagentButtons) do
+    btn:Hide()
   end
+end
+
+local function CloseSeparateReagentFrame(frame)
+  local reagent = GetReagentFrame()
+  if not frame or not frame:IsShown() or not ns:GetDB().enabled or not reagent or not reagent:IsShown() then return end
+  if InCombatLockdown and InCombatLockdown() then
+    pendingReagentClose = true
+    return
+  end
+  reagent:Hide()
+  pendingReagentClose = false
 end
 
 local function GetWatchedCurrencyCount()
@@ -99,72 +138,18 @@ local function GetWatchedCurrencyCount()
   return math.max(0, tonumber(tokenFrame.numWatchedTokens) or 0)
 end
 
-local function GetWatchedCurrencyFooterHeight()
+local function GetWatchedCurrencyFooterHeight(frame)
   local tokenFrame = BackpackTokenFrame
   if not tokenFrame or not tokenFrame.IsShown or not tokenFrame:IsShown() or GetWatchedCurrencyCount() <= 0 then
     return 0
   end
-  local height = tokenFrame.GetHeight and tonumber(tokenFrame:GetHeight()) or 0
-  if height <= 0 then height = 24 end
-  return height + 10
-end
-
-local function RememberReagentAnchors()
-  local reagent = GetReagentFrame()
-  if not reagent or not reagent.Items then return end
-  if not reagentWindowOriginalPoints then
-    reagentWindowOriginalPoints = SaveFramePoints(reagent)
-  end
-  for _, btn in ipairs(reagent.Items) do
-    if btn and not reagentButtonOriginalPoints[btn] then
-      reagentButtonOriginalPoints[btn] = SaveFramePoints(btn)
-    end
-  end
-end
-
-local function ParkReagentWindow()
-  local reagent = GetReagentFrame()
-  if not reagent or not reagent:IsShown() then return end
-  RememberReagentAnchors()
-  if InCombatLockdown and InCombatLockdown() and reagent.IsProtected and reagent:IsProtected() then
-    return
-  end
-  reagent:ClearAllPoints()
-  reagent:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMLEFT", -80, 0)
-  reagentWindowParked = true
-end
-
-local function RestoreReagentWindow()
-  local reagent = GetReagentFrame()
-  if reagent then
-    for btn, points in pairs(reagentButtonOriginalPoints) do
-      if btn then
-        pcall(RestoreFramePoints, btn, points)
-      end
-    end
-    if reagentWindowParked then
-      pcall(RestoreFramePoints, reagent, reagentWindowOriginalPoints)
-    end
-  end
-  reagentButtonOriginalPoints = setmetatable({}, { __mode = "k" })
-  reagentWindowOriginalPoints = nil
-  reagentWindowParked = false
-end
-
-local function HideLinkedReagentWindow()
-  pendingReagentOpen = false
-  if not reagentWindowLinkedToCombined then return end
-  if InCombatLockdown and InCombatLockdown() then
-    pendingReagentClose = true
-    return
-  end
-  local reagent = GetReagentFrame()
-  RestoreReagentWindow()
-  if reagent and reagent:IsShown() then
-    reagent:Hide()
-  end
-  reagentWindowLinkedToCombined = false
-  pendingReagentClose = false
+  local frameBottom = frame and frame.GetBottom and frame:GetBottom()
+  local tokenBottom = tokenFrame.GetBottom and tokenFrame:GetBottom()
+  local baseline = (blizzMetrics and blizzMetrics.bottomOffset) or 38
+  -- A barra pode estender-se abaixo do rodapé nativo; preserve o espaço
+  -- normal da última linha e some apenas a porção que ultrapassa o quadro.
+  local protrusion = (frameBottom and tokenBottom) and math.max(0, frameBottom - tokenBottom) or 0
+  return baseline + protrusion + 12
 end
 
 local function CollectValidButtons(frame, includeReagents)
@@ -191,10 +176,11 @@ local function CollectValidButtons(frame, includeReagents)
     end
   end
 
-  if includeReagents and CanMergeReagentFrame(frame) then
-    local reagent = GetReagentFrame()
-    for _, btn in ipairs(reagent.Items) do
-      if btn and (btn:IsShown() or compactHiddenButtons[btn]) and not seen[btn] then
+  if includeReagents then
+    local reagentSlotButtons, reagentSlotCount = GetReagentSlotButtons(frame)
+    for slotID = 1, reagentSlotCount do
+      local btn = reagentSlotButtons[slotID]
+      if btn and not seen[btn] then
         seen[btn] = true
         table.insert(list, btn)
       end
@@ -437,12 +423,8 @@ local function ApplyBagExplorerLayout()
   local db = ns:GetDB()
   if not db.enabled then
     ClearOverlay()
-    RestoreCompactHidden(CollectValidButtons(frame, true))
-    if reagentWindowLinkedToCombined then
-      HideLinkedReagentWindow()
-    else
-      RestoreReagentWindow()
-    end
+    RestoreCompactHidden(CollectValidButtons(frame, false))
+    HideReagentButtons()
     return
   end
 
@@ -450,10 +432,6 @@ local function ApplyBagExplorerLayout()
   isLayingOut = true
 
   local ok, err = pcall(function()
-    if CanMergeReagentFrame(frame) then
-      RememberReagentAnchors()
-      reagentWindowLinkedToCombined = true
-    end
     local buttons = CollectValidButtons(frame, true)
     if #buttons == 0 then
       ClearOverlay()
@@ -510,7 +488,7 @@ local function ApplyBagExplorerLayout()
         meta = meta,
       }
 
-      if catKey == "empty" and db.compactEmpty then
+      if catKey == "empty" and db.compactEmpty and bagID ~= GetReagentBagID() then
         local bagFamily = 0
         if C_Container and C_Container.GetContainerNumFreeSlots then
           local _, fam = C_Container.GetContainerNumFreeSlots(bagID)
@@ -671,7 +649,7 @@ local function ApplyBagExplorerLayout()
     HideAllPoolItems()
 
     local finalW = math.max(metrics.minFrameWidth, metrics.leftMargin + contentWidth + metrics.rightMargin)
-    local bottomOffset = math.max(metrics.bottomOffset, GetWatchedCurrencyFooterHeight())
+    local bottomOffset = math.max(metrics.bottomOffset, GetWatchedCurrencyFooterHeight(frame))
     local finalH = metrics.topOffset + y + bottomOffset
     if not InCombatLockdown() or not frame:IsProtected() then
       frame:SetSize(finalW, finalH)
@@ -680,11 +658,6 @@ local function ApplyBagExplorerLayout()
       pendingCombatRefresh = true
     end
 
-    -- Mantém a janela nativa viva para busca/atualizações, mas fora da tela;
-    -- os botões originais continuam ancorados na mochila unificada.
-    if CanMergeReagentFrame(frame) then
-      ParkReagentWindow()
-    end
   end)
 
   isLayingOut = false
@@ -694,45 +667,26 @@ local function ApplyBagExplorerLayout()
   end
 end
 
-local function EnsureAddonOpenedReagentWindow(frame)
-  if not frame or not frame:IsShown() or not ns:GetDB().enabled then
-    pendingReagentOpen = false
+local function RefreshNativeBagMetrics(frame)
+  if not frame or not frame:IsShown() or isLayingOut then return end
+  if InCombatLockdown and InCombatLockdown() then
+    pendingCombatRefresh = true
     return
   end
-  local reagent = GetReagentFrame()
-  if not reagent then return end
-  if reagent:IsShown() then
-    reagentWindowLinkedToCombined = true
-    if InCombatLockdown and InCombatLockdown() then
-      pendingReagentOpen = true
-      return
-    end
-    pendingReagentOpen = false
-    RefreshNativeReagentFrame(reagent)
-    C_Timer.After(0, function()
-      if frame:IsShown() and reagent:IsShown() and ns:GetDB().enabled then
-        RefreshNativeReagentFrame(reagent)
-        CaptureBlizzardMetrics(frame, false)
-        ApplyBagExplorerLayout()
-      end
-    end)
-    return
-  end
-  pendingReagentOpen = true
-  if InCombatLockdown and InCombatLockdown() then return end
 
-  pendingReagentClose = false
-  pendingReagentOpen = false
-  reagentWindowLinkedToCombined = true
-  reagent:Show()
-  RefreshNativeReagentFrame(reagent)
-  C_Timer.After(0, function()
-    if frame:IsShown() and reagent:IsShown() and ns:GetDB().enabled then
-      RefreshNativeReagentFrame(reagent)
-      CaptureBlizzardMetrics(frame, false)
-      ApplyBagExplorerLayout()
-    end
+  isLayingOut = true
+  local ok = pcall(function()
+    if frame.UpdateFrameSize then frame:UpdateFrameSize() end
+    if frame.UpdateItems then frame:UpdateItems() end
+    if frame.UpdateItemLayout then frame:UpdateItemLayout() end
   end)
+  isLayingOut = false
+
+  if ok then
+    blizzMetrics = nil
+    CaptureBlizzardMetrics(frame, true)
+    ApplyBagExplorerLayout()
+  end
 end
 
 function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
@@ -743,12 +697,8 @@ function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
   local db = ns:GetDB()
   if not db.enabled then
     ClearOverlay()
-    RestoreCompactHidden(CollectValidButtons(frame, true))
-    if reagentWindowLinkedToCombined then
-      HideLinkedReagentWindow()
-    else
-      RestoreReagentWindow()
-    end
+    RestoreCompactHidden(CollectValidButtons(frame, false))
+    HideReagentButtons()
     if restoreBlizzardIfDisabled and hasModifiedFrame and frame:IsShown() then
       hasModifiedFrame = false
       if frame.UpdateFrameSize then frame:UpdateFrameSize() end
@@ -778,18 +728,14 @@ function ns:InitBagLayout()
     ApplyBagExplorerLayout()
   end
 
-  -- A bolsa de reagentes é posicionada por uma rotina global do cliente.
-  -- Reaplica o layout após ela concluir, sem usar os botões da bolsa 5 para
-  -- calcular as métricas originais da mochila unificada.
+  -- Após o cliente ajustar o tamanho/âncoras, recaptura a geometria nativa,
+  -- inclusive quando a faixa de moedas acompanhadas muda de altura.
   if type(UpdateContainerFrameAnchors) == "function" then
     hooksecurefunc("UpdateContainerFrameAnchors", function()
       if isLayingOut then return end
       C_Timer.After(0, function()
         if frame:IsShown() then
-          CaptureBlizzardMetrics(frame, false)
-          ApplyBagExplorerLayout()
-        elseif reagentWindowParked then
-          RestoreReagentWindow()
+          RefreshNativeBagMetrics(frame)
         end
       end)
     end)
@@ -805,19 +751,43 @@ function ns:InitBagLayout()
   end)
 
   local reagent = GetReagentFrame()
-  local function OnReagentContentsUpdated()
-    if isLayingOut then return end
-    C_Timer.After(0, function()
-      if frame:IsShown() and reagent and reagent:IsShown() then
-        CaptureBlizzardMetrics(frame, false)
-        ApplyBagExplorerLayout()
-      end
+  if reagent and reagent.HookScript then
+    reagent:HookScript("OnShow", function()
+      C_Timer.After(0, function()
+        CloseSeparateReagentFrame(frame)
+      end)
     end)
   end
-  HookMethod(reagent, "UpdateFrameSize", OnReagentContentsUpdated)
-  HookMethod(reagent, "UpdateItems", OnReagentContentsUpdated)
-  HookMethod(reagent, "UpdateItemLayout", OnReagentContentsUpdated)
-  HookMethod(reagent, "Layout", OnReagentContentsUpdated)
+
+  local hiddenThisFrame = false
+  local function OnCombinedHide()
+    hiddenThisFrame = true
+    C_Timer.After(0, function() hiddenThisFrame = false end)
+    HideReagentButtons()
+  end
+
+  local function DeferredBagSweep()
+    if frame:IsShown() then CloseSeparateReagentFrame(frame) end
+    C_Timer.After(0, function()
+      if frame:IsShown() then RefreshNativeBagMetrics(frame) end
+    end)
+  end
+
+  if hooksecurefunc then
+    for _, functionName in ipairs({ "OpenBag", "ToggleBag", "OpenAllBags", "ToggleAllBags", "ToggleBackpack" }) do
+      if type(_G[functionName]) == "function" then
+        hooksecurefunc(functionName, DeferredBagSweep)
+      end
+    end
+    if type(ToggleAllBags) == "function" and type(CloseBackpack) == "function" and type(CloseBag) == "function" then
+      hooksecurefunc("ToggleAllBags", function()
+        if hiddenThisFrame and frame:IsShown() and ns:GetDB().enabled then
+          CloseBackpack()
+          CloseBag(GetReagentBagID())
+        end
+      end)
+    end
+  end
 
   -- A busca continua sendo a caixa nativa do WoW; apenas reposicionamos os
   -- slots depois que o filtro nativo termina de atualizar os itens.
@@ -838,67 +808,48 @@ function ns:InitBagLayout()
 
   frame:HookScript("OnShow", function()
     pendingReagentClose = false
-    if not blizzMetrics then
-      CaptureBlizzardMetrics(frame, true)
-    end
     ApplyBagExplorerLayout()
-    C_Timer.After(0, function()
-      EnsureAddonOpenedReagentWindow(frame)
-    end)
+    C_Timer.After(0, function() RefreshNativeBagMetrics(frame) end)
   end)
 
   frame:HookScript("OnHide", function()
-    pendingReagentOpen = false
-    if reagentWindowLinkedToCombined then
-      HideLinkedReagentWindow()
-    elseif reagentWindowParked then
-      RestoreReagentWindow()
-    end
+    HideReagentButtons()
   end)
 
+  frame:HookScript("OnHide", OnCombinedHide)
+
+  local function OnWatchedCurrenciesUpdated()
+    if not frame:IsShown() then return end
+    C_Timer.After(0, function() RefreshNativeBagMetrics(frame) end)
+  end
+
   if BackpackTokenFrame then
-    HookMethod(BackpackTokenFrame, "Update", function()
-      if frame:IsShown() then
-        C_Timer.After(0, function()
-          if frame:IsShown() and frame.UpdateFrameSize and not isLayingOut then
-            ApplyBagExplorerLayout()
-          end
-        end)
-      end
-    end)
+    HookMethod(BackpackTokenFrame, "Update", OnWatchedCurrenciesUpdated)
+  end
+  if type(BackpackTokenFrame_Update) == "function" then
+    hooksecurefunc("BackpackTokenFrame_Update", OnWatchedCurrenciesUpdated)
   end
 
   local events = CreateFrame("Frame")
   events:RegisterEvent("BAG_UPDATE_DELAYED")
+  events:RegisterEvent("BAG_UPDATE_COOLDOWN")
+  events:RegisterEvent("ITEM_LOCK_CHANGED")
+  events:RegisterEvent("INVENTORY_SEARCH_UPDATE")
+  events:RegisterEvent("BAG_NEW_ITEMS_UPDATED")
+  events:RegisterEvent("CURRENCY_DISPLAY_UPDATE")
+  events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
   events:RegisterEvent("EQUIPMENT_SETS_CHANGED")
   events:RegisterEvent("QUEST_LOG_UPDATE")
   events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
   events:RegisterEvent("PLAYER_REGEN_ENABLED")
-  events:RegisterEvent("GLOBAL_MOUSE_UP")
   events:SetScript("OnEvent", function(_, event)
-    if event == "GLOBAL_MOUSE_UP" then
-      if reagentWindowParked and GetMouseFocus then
-        local focus = GetMouseFocus()
-        local parent = focus
-        while parent do
-          if parent == frame then
-            local reagent = GetReagentFrame()
-            if reagent and reagent.Raise then reagent:Raise() end
-            break
-          end
-          parent = parent.GetParent and parent:GetParent() or nil
-        end
-      end
-      return
-    elseif event == "PLAYER_REGEN_ENABLED" then
+    if event == "PLAYER_REGEN_ENABLED" then
       if pendingCombatRefresh then
         pendingCombatRefresh = false
-        ns:RefreshBagLayout()
+        RefreshNativeBagMetrics(frame)
       end
       if pendingReagentClose then
-        HideLinkedReagentWindow()
-      elseif pendingReagentOpen and frame:IsShown() then
-        EnsureAddonOpenedReagentWindow(frame)
+        CloseSeparateReagentFrame(frame)
       end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
       if frame:IsShown() and not pendingItemInfoTimer then
@@ -909,6 +860,8 @@ function ns:InitBagLayout()
           end
         end)
       end
+    elseif event == "BAG_UPDATE_DELAYED" or event == "CURRENCY_DISPLAY_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED" then
+      if frame:IsShown() then RefreshNativeBagMetrics(frame) end
     else
       if frame:IsShown() then
         ApplyBagExplorerLayout()
@@ -919,8 +872,6 @@ function ns:InitBagLayout()
   if frame:IsShown() then
     CaptureBlizzardMetrics(frame, true)
     ApplyBagExplorerLayout()
-    C_Timer.After(0, function()
-      EnsureAddonOpenedReagentWindow(frame)
-    end)
+    C_Timer.After(0, function() RefreshNativeBagMetrics(frame) end)
   end
 end

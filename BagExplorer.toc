@@ -3,7 +3,7 @@
 ## Notes: Organizes Blizzard's combined bag, refreshes reagent slots, and reserves space for watched currencies.
 ## Notes-ptBR: Organiza a bolsa unificada, atualiza os slots de reagentes e reserva espaço para moedas acompanhadas.
 ## Author: BagExplorer
-## Version: 1.0.6
+## Version: 1.0.7
 ## SavedVariables: BagExplorerDB
 ## OptionalDeps: Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
