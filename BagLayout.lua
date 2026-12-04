@@ -15,6 +15,7 @@ local activeLabels = 0
 -- Os botões de reagentes são cópias do template nativo, ligados diretamente à bag ID.
 local compactHiddenButtons = setmetatable({}, { __mode = "k" })
 local reagentButtons = {}
+local requirementHighlightedButtons = setmetatable({}, { __mode = "k" })
 local pendingReagentClose = false
 
 local function GetCombinedFrame()
@@ -47,6 +48,46 @@ end
 
 local function GetReagentFrame()
   return _G.ContainerFrame6
+end
+
+local function SetRequirementHighlight(btn, isUnusable)
+  local overlay = btn.BagExplorerRequirementOverlay
+  if isUnusable and not overlay then
+    overlay = btn:CreateTexture(nil, "OVERLAY", nil, 7)
+    overlay:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    overlay:SetBlendMode("ADD")
+    overlay:SetVertexColor(1, 0.08, 0.08, 0.9)
+    overlay:SetAllPoints(btn)
+    btn.BagExplorerRequirementOverlay = overlay
+  end
+  if overlay then overlay:SetShown(isUnusable and true or false) end
+
+  local buttonName = btn.GetName and btn:GetName()
+  local icon = btn.icon or btn.Icon or (buttonName and _G[buttonName .. "IconTexture"])
+  if icon and icon.SetVertexColor then
+    if isUnusable then
+      icon:SetVertexColor(1, 0.35, 0.35)
+    else
+      icon:SetVertexColor(1, 1, 1)
+    end
+  end
+  requirementHighlightedButtons[btn] = isUnusable and true or nil
+end
+
+local function ClearRequirementHighlights(buttons)
+  for _, btn in ipairs(buttons or {}) do
+    SetRequirementHighlight(btn, false)
+  end
+  for _, btn in ipairs(reagentButtons) do
+    SetRequirementHighlight(btn, false)
+  end
+  local previouslyHighlighted = {}
+  for btn in pairs(requirementHighlightedButtons) do
+    previouslyHighlighted[#previouslyHighlighted + 1] = btn
+  end
+  for _, btn in ipairs(previouslyHighlighted) do
+    SetRequirementHighlight(btn, false)
+  end
 end
 
 local function RefreshReagentButton(btn)
@@ -423,7 +464,9 @@ local function ApplyBagExplorerLayout()
   local db = ns:GetDB()
   if not db.enabled then
     ClearOverlay()
-    RestoreCompactHidden(CollectValidButtons(frame, false))
+    local nativeButtons = CollectValidButtons(frame, false)
+    ClearRequirementHighlights(nativeButtons)
+    RestoreCompactHidden(nativeButtons)
     HideReagentButtons()
     return
   end
@@ -476,6 +519,9 @@ local function ApplyBagExplorerLayout()
       local bagID = btn.GetBagID and btn:GetBagID() or (btn:GetParent() and btn:GetParent():GetID()) or 0
       local slotID = btn:GetID()
       local info = ns.GetContainerItemInfo(bagID, slotID)
+      local requirementUnmet = info and ns.IsItemRequirementUnmet
+        and ns.IsItemRequirementUnmet(bagID, slotID, info) or false
+      SetRequirementHighlight(btn, requirementUnmet)
       local catKey, meta = ns:ClassifyBagSlot(bagID, slotID, info, setLookup)
 
       local entry = {
@@ -697,7 +743,9 @@ function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
   local db = ns:GetDB()
   if not db.enabled then
     ClearOverlay()
-    RestoreCompactHidden(CollectValidButtons(frame, false))
+    local nativeButtons = CollectValidButtons(frame, false)
+    ClearRequirementHighlights(nativeButtons)
+    RestoreCompactHidden(nativeButtons)
     HideReagentButtons()
     if restoreBlizzardIfDisabled and hasModifiedFrame and frame:IsShown() then
       hasModifiedFrame = false
@@ -840,6 +888,8 @@ function ns:InitBagLayout()
   events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
   events:RegisterEvent("EQUIPMENT_SETS_CHANGED")
   events:RegisterEvent("QUEST_LOG_UPDATE")
+  events:RegisterEvent("PLAYER_LEVEL_UP")
+  events:RegisterEvent("SKILL_LINES_CHANGED")
   events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
   events:RegisterEvent("PLAYER_REGEN_ENABLED")
   events:SetScript("OnEvent", function(_, event)
