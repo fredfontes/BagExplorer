@@ -12,6 +12,7 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
   - **Outros:** Utilidades (Pedra de Regresso, chaves, munição, bolsas), Diversos, Lixo (cinza) e Espaços Vazios.
 - **Aproveitamento inteligente de espaço:** Quando sobra espaço no fim de uma linha, o addon busca categorias que caibam por inteiro até o final da linha; se nenhuma categoria restante couber por inteiro, inicia uma nova linha abaixo (categorias maiores que a largura da bolsa quebram normalmente para baixo), usando o espaçamento padrão entre itens, categorias e linhas.
 - **Busca padrão do WoW:** Mantém a caixa de pesquisa nativa da bolsa unificada e reorganiza os resultados após a atualização do filtro, sem substituir o comportamento de busca do cliente.
+- **Requisitos não atendidos em vermelho:** Destaca o ícone e sua borda quando o tooltip nativo indica em vermelho um requisito que o personagem não cumpre, como nível, classe ou profissão, além de outras restrições que o cliente sinalize do mesmo modo. Não marca cooldown, falta de mana/recursos nem o bloqueio temporário do item.
 - **Bolsa de reagentes integrada:** Cria botões interativos ligados à bag ID nativa de reagentes; todos os slots (inclusive vazios) entram nas mesmas categorias da mochila unificada e são atualizados com itens, busca, bloqueio e cooldown.
 - **Moedas acompanhadas:** Preserva os contadores nativos para moedas escolhidas no cliente, como pontos de honra, mede a geometria do rodapé e recalcula a altura quando a faixa aparece ou desaparece.
 - **Altura estável:** O frame conserva as métricas originais do WoW; a altura passa a acompanhar as linhas efetivamente ocupadas pelos slots, sem crescer repetidamente ao abrir e fechar a bolsa.
@@ -31,7 +32,7 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
 | `/be` ou `/be help` | Lista todos os comandos disponíveis e o estado atual das opções. |
 | `/be toggle` (ou `/be on` / `/be off`) | Liga ou desliga a organização na bolsa unificada (restaura o layout padrão do WoW instantaneamente ao desligar). |
 | `/be labels` | Mostra ou oculta os títulos discretos acima das categorias. |
-| `/be cols <auto\|8..20>` | Define a largura da bolsa em colunas (`auto` respeita a largura padrão do WoW). Ex.: `/be cols 12`. |
+| `/be cols <auto|8..20>` | Define a largura da bolsa em colunas (auto respeita a largura padrão do WoW). Ex.: `/be cols 12`. |
 | `/be gap <2..14>` | Define o espaçamento em pixels entre itens e categorias (padrão `5`). |
 | `/be compact` | Alterna o modo compacto de espaços vazios (mostra apenas 1 slot livre por tipo de bolsa). |
 | `/be ah` | Liga ou desliga o scan automático dos itens da bolsa ao abrir a Auction House. |
