@@ -4,6 +4,7 @@ local isLayingOut = false
 local hasModifiedFrame = false
 local pendingCombatRefresh = false
 local pendingItemInfoTimer = nil
+local pendingBagRefreshTimer = nil
 
 local blizzMetrics = nil
 local overlayFrame = nil
@@ -735,6 +736,16 @@ local function RefreshNativeBagMetrics(frame)
   end
 end
 
+local function ScheduleNativeBagMetricsRefresh(frame)
+  if pendingBagRefreshTimer and pendingBagRefreshTimer.Cancel then
+    pendingBagRefreshTimer:Cancel()
+  end
+  pendingBagRefreshTimer = C_Timer.NewTimer(0.1, function()
+    pendingBagRefreshTimer = nil
+    if frame and frame:IsShown() then RefreshNativeBagMetrics(frame) end
+  end)
+end
+
 function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
   local frame = GetCombinedFrame()
   if not frame then return end
@@ -822,7 +833,7 @@ function ns:InitBagLayout()
   end
 
   if hooksecurefunc then
-    for _, functionName in ipairs({ "OpenBag", "ToggleBag", "OpenAllBags", "ToggleAllBags", "ToggleBackpack" }) do
+    for _, functionName in ipairs({ "OpenBag", "ToggleBag", "OpenAllBags", "ToggleAllBags", "OpenBackpack", "ToggleBackpack" }) do
       if type(_G[functionName]) == "function" then
         hooksecurefunc(functionName, DeferredBagSweep)
       end
@@ -879,6 +890,7 @@ function ns:InitBagLayout()
   end
 
   local events = CreateFrame("Frame")
+  events:RegisterEvent("BAG_UPDATE")
   events:RegisterEvent("BAG_UPDATE_DELAYED")
   events:RegisterEvent("BAG_UPDATE_COOLDOWN")
   events:RegisterEvent("ITEM_LOCK_CHANGED")
@@ -892,15 +904,18 @@ function ns:InitBagLayout()
   events:RegisterEvent("SKILL_LINES_CHANGED")
   events:RegisterEvent("GET_ITEM_INFO_RECEIVED")
   events:RegisterEvent("PLAYER_REGEN_ENABLED")
+  events:RegisterEvent("TOKEN_STATUS_UPDATE")
+  events:RegisterEvent("PLAYER_MONEY")
   events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" then
       if pendingCombatRefresh then
         pendingCombatRefresh = false
-        RefreshNativeBagMetrics(frame)
       end
       if pendingReagentClose then
+        pendingReagentClose = false
         CloseSeparateReagentFrame(frame)
       end
+      if frame:IsShown() then RefreshNativeBagMetrics(frame) end
     elseif event == "GET_ITEM_INFO_RECEIVED" then
       if frame:IsShown() and not pendingItemInfoTimer then
         pendingItemInfoTimer = C_Timer.NewTimer(0.05, function()
@@ -910,7 +925,9 @@ function ns:InitBagLayout()
           end
         end)
       end
-    elseif event == "BAG_UPDATE_DELAYED" or event == "CURRENCY_DISPLAY_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED" then
+    elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
+      if frame:IsShown() then ScheduleNativeBagMetricsRefresh(frame) end
+    elseif event == "CURRENCY_DISPLAY_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED" then
       if frame:IsShown() then RefreshNativeBagMetrics(frame) end
     else
       if frame:IsShown() then
