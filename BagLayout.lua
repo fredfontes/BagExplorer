@@ -746,6 +746,16 @@ local function ScheduleNativeBagMetricsRefresh(frame)
   end)
 end
 
+local function ScheduleAcquisitionRefresh(frame)
+  if not frame or not frame:IsShown() then return end
+  C_Timer.After(0.25, function()
+    if frame:IsShown() then RefreshNativeBagMetrics(frame) end
+  end)
+  C_Timer.After(0.75, function()
+    if frame:IsShown() then RefreshNativeBagMetrics(frame) end
+  end)
+end
+
 function ns:RefreshBagLayout(restoreBlizzardIfDisabled)
   local frame = GetCombinedFrame()
   if not frame then return end
@@ -906,6 +916,14 @@ function ns:InitBagLayout()
   events:RegisterEvent("PLAYER_REGEN_ENABLED")
   events:RegisterEvent("TOKEN_STATUS_UPDATE")
   events:RegisterEvent("PLAYER_MONEY")
+  for _, optionalEvent in ipairs({
+    "ITEM_PUSH",
+    "MERCHANT_UPDATE",
+    "AUCTION_HOUSE_PURCHASE_COMPLETED",
+    "COMMODITY_PURCHASE_SUCCEEDED",
+  }) do
+    pcall(events.RegisterEvent, events, optionalEvent)
+  end
   events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" then
       if pendingCombatRefresh then
@@ -927,6 +945,16 @@ function ns:InitBagLayout()
       end
     elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
       if frame:IsShown() then ScheduleNativeBagMetricsRefresh(frame) end
+    elseif event == "ITEM_PUSH" or event == "MERCHANT_UPDATE" then
+      if frame:IsShown() then
+        ScheduleNativeBagMetricsRefresh(frame)
+        ScheduleAcquisitionRefresh(frame)
+      end
+    elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" or event == "COMMODITY_PURCHASE_SUCCEEDED" then
+      if frame:IsShown() then
+        ScheduleNativeBagMetricsRefresh(frame)
+        ScheduleAcquisitionRefresh(frame)
+      end
     elseif event == "CURRENCY_DISPLAY_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED" then
       if frame:IsShown() then RefreshNativeBagMetrics(frame) end
     else

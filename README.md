@@ -17,7 +17,7 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
 - **Bolsa de reagentes integrada:** Cria botões interativos ligados à bag ID nativa de reagentes; todos os slots (inclusive vazios) entram nas mesmas categorias da mochila unificada e são atualizados com itens, busca, bloqueio e cooldown.
 - **Moedas acompanhadas:** Preserva os contadores nativos para moedas escolhidas no cliente, como pontos de honra, mede a geometria do rodapé e recalcula a altura quando a faixa aparece ou desaparece.
 - **Altura estável:** O frame conserva as métricas originais do WoW; a altura passa a acompanhar as linhas efetivamente ocupadas pelos slots, sem crescer repetidamente ao abrir e fechar a bolsa.
-- **Atualização após exclusão:** Os eventos de alteração de bolsa são agrupados e processados após o cliente concluir a remoção, então os slots e as categorias são reconstruídos depois de confirmar o descarte de um item.
+- **Atualização após exclusões e compras:** A bolsa é reorganizada quando itens são removidos ou recebidos. Eventos de compra e de item recebido disparam uma atualização imediata agrupada e novas conferências retardadas, para que pilhas, contagens e categorias acompanhem o inventário atualizado pelo cliente.
 - **Bolsas especiais:** Inclui os slots adicionais presentes no frame unificado e reconhece os IDs de bolsa de reagentes e chaveiro quando expostos pela API do cliente. A bolsa de reagentes é incorporada quando a mochila unificada está aberta, seja acionada por B ou por Shift+B.
 - **Botão rápido (`BE`):** No canto superior direito da bolsa unificada:
   - **Clique esquerdo:** Liga ou desliga a organização.
