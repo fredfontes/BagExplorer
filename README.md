@@ -4,6 +4,7 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
 
 ## Funcionalidades
 
+- **Idioma automático:** usa português brasileiro quando o idioma do cliente do WoW é `ptBR` e inglês para qualquer outro idioma.
 - **Organização em fluxo por categorias e profissões:**
   - **Equipamentos:** Sets salvos, Ferramentas de Trabalho, Armas, Armaduras e Acessórios.
   - **Missão:** Itens de Missão destacados em grupo próprio.

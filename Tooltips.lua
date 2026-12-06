@@ -16,9 +16,9 @@ local function AppendBagExplorerLines(tooltip, itemID, itemLink)
     local bankCount, bankSeen = ns:GetBankCount(itemID)
     if bankSeen ~= nil then
       if bankCount > 0 then
-        tooltip:AddDoubleLine("|cff00ccffNo banco:|r", string.format("|cffffffff%d|r", bankCount))
+        tooltip:AddDoubleLine(ns.L.bank, string.format("|cffffffff%d|r", bankCount))
       else
-        tooltip:AddDoubleLine("|cff888888No banco:|r", "|cff8888880|r")
+        tooltip:AddDoubleLine(ns.L.bankEmpty, "|cff8888880|r")
       end
       addedAny = true
     end
@@ -29,11 +29,11 @@ local function AppendBagExplorerLines(tooltip, itemID, itemLink)
     if ahInfo then
       if ahInfo.price and ahInfo.price > 0 then
         local ageText = ahInfo.priceSeenAt and (" |cff888888(" .. ns:FormatAge(ahInfo.priceSeenAt) .. ")|r") or ""
-        local emptyNote = ahInfo.empty and " |cffaa8855[s/ oferta]|r" or ""
-        tooltip:AddDoubleLine("|cff00ccffMenor preço AH:|r", ns:FormatMoney(ahInfo.price) .. ageText .. emptyNote)
+        local emptyNote = ahInfo.empty and ns.L.noListing or ""
+        tooltip:AddDoubleLine(ns.L.lowestAH, ns:FormatMoney(ahInfo.price) .. ageText .. emptyNote)
         addedAny = true
       elseif ahInfo.empty and ahInfo.lastScanAt then
-        tooltip:AddDoubleLine("|cff00ccffMenor preço AH:|r", string.format("|cff888888Sem ofertas (%s)|r", ns:FormatAge(ahInfo.lastScanAt)))
+        tooltip:AddDoubleLine(ns.L.lowestAH, string.format("|cff888888" .. ns.L.noOffers .. "|r", ns:FormatAge(ahInfo.lastScanAt)))
         addedAny = true
       end
     end

@@ -217,7 +217,7 @@ local function StepQueue()
   end
 
   if #scanQueue == 0 then
-    StopScan(string.format("Scan rápido da AH concluído (%d %s).", scanDone, scanDone == 1 and "item verificado" or "itens verificados"))
+    StopScan(string.format(ns.L.scanComplete, scanDone, scanDone == 1 and ns.L.scannedItem or ns.L.scannedItems))
     return
   end
 
@@ -257,7 +257,7 @@ end
 function ns:StartQuickAHScan(manual)
   if not ahOpen then
     if manual then
-      ns:Print("Abra a Auction House primeiro para pesquisar os itens da bolsa.")
+      ns:Print(ns.L.auctionHouseOpen)
     end
     return
   end
@@ -268,7 +268,7 @@ function ns:StartQuickAHScan(manual)
 
   if scanActive then
     if manual then
-      ns:Print("Já existe um scan rápido em andamento (%d/%d).", scanDone, scanTotal)
+      ns:Print(ns.L.scanInProgress, scanDone, scanTotal)
     end
     return
   end
@@ -282,7 +282,7 @@ function ns:StartQuickAHScan(manual)
 
     if #targets == 0 then
       if manual then
-        ns:Print("Nenhum item negociável encontrado na bolsa para pesquisar na AH.")
+        ns:Print(ns.L.noSellableItems)
       end
       return
     end
@@ -295,7 +295,7 @@ function ns:StartQuickAHScan(manual)
     scanActive = true
 
     if not ns:GetDB().scanQuiet then
-      ns:Print("Pesquisando %d %s da bolsa na AH...", scanTotal, scanTotal == 1 and "item" or "itens")
+      ns:Print(ns.L.searchingItems, scanTotal, scanTotal == 1 and ns.L.searchItem or ns.L.searchItems)
     end
 
     if scanTicker then scanTicker:Cancel() end

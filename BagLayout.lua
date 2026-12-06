@@ -341,11 +341,11 @@ local function EnsureToggleButton(frame)
     local db = ns:GetDB()
     if mouseButton == "RightButton" then
       db.showLabels = not db.showLabels
-      ns:Print("Títulos de categoria %s.", db.showLabels and "|cff00ff00ativados|r" or "|cffff4444ocultos|r")
+      ns:Print(ns.L.categoryLabels, db.showLabels and ("|cff00ff00" .. ns.L.labelsOn .. "|r") or ("|cffff4444" .. ns.L.labelsOff .. "|r"))
       ns:RefreshBagLayout()
     else
       db.enabled = not db.enabled
-      ns:Print("Organização %s.", db.enabled and "|cff00ff00ativada|r" or "|cffff4444desativada|r")
+      ns:Print(ns.L.organization, db.enabled and ("|cff00ff00" .. ns.L.organizationOn .. "|r") or ("|cffff4444" .. ns.L.organizationOff .. "|r"))
       ns:RefreshBagLayout(true)
     end
     UpdateToggleButtonVisual()
@@ -358,12 +358,12 @@ local function EnsureToggleButton(frame)
     local db = ns:GetDB()
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:SetText("|cff00ccffBagExplorer|r")
-    GameTooltip:AddLine("Estado: " .. (db.enabled and "|cff00ff00Organizado|r" or "|cffff4444Padrão do WoW|r"), 1, 1, 1)
-    GameTooltip:AddLine("Títulos: " .. (db.showLabels and "|cff00ff00Visíveis|r" or "|cff888888Ocultos|r"), 1, 1, 1)
+    GameTooltip:AddLine(ns.L.status .. (db.enabled and ("|cff00ff00" .. ns.L.organized .. "|r") or ("|cffff4444" .. ns.L.wowDefault .. "|r")), 1, 1, 1)
+    GameTooltip:AddLine(ns.L.labels .. (db.showLabels and ("|cff00ff00" .. ns.L.visible .. "|r") or ("|cff888888" .. ns.L.hidden .. "|r")), 1, 1, 1)
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Clique Esq.: Ligar / Desligar organização", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Clique Dir.: Mostrar / Ocultar títulos", 0.8, 0.8, 0.8)
-    GameTooltip:AddLine("Comandos: |cffFFD100/be|r", 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(ns.L.leftClick, 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(ns.L.rightClick, 0.8, 0.8, 0.8)
+    GameTooltip:AddLine(ns.L.commands, 0.7, 0.7, 0.7)
     GameTooltip:Show()
   end)
   btn:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -390,7 +390,7 @@ local function AcquireLabel(parent)
         GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
         GameTooltip:SetText(self.catFullLabel, 1, 0.82, 0.1)
         if self.catCount then
-          GameTooltip:AddLine(string.format("%d %s", self.catCount, self.catCount == 1 and "item" or "itens"), 0.85, 0.85, 0.85)
+          GameTooltip:AddLine(string.format("%d %s", self.catCount, self.catCount == 1 and ns.L.item or ns.L.items), 0.85, 0.85, 0.85)
         end
         GameTooltip:Show()
       end
@@ -710,7 +710,7 @@ local function ApplyBagExplorerLayout()
   isLayingOut = false
   if not ok and err then
     -- Falha silenciosa segura para não travar a interface de bolsas
-    ns:Print("Aviso de layout: %s", tostring(err))
+    ns:Print(ns.L.layoutWarning, tostring(err))
   end
 end
 

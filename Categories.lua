@@ -57,6 +57,14 @@ ns.CATEGORIES = {
   { key = "empty",            label = "Vazios",       fullLabel = "Espaços Livres na Bolsa",                      color = { 0.52, 0.52, 0.52 } },
 }
 
+for _, cat in ipairs(ns.CATEGORIES) do
+  local localized = ns.L.categories[cat.key]
+  if localized then
+    cat.label = localized.label
+    cat.fullLabel = localized.fullLabel
+  end
+end
+
 ns.CATEGORY_BY_KEY = {}
 for idx, cat in ipairs(ns.CATEGORIES) do
   cat.index = idx
@@ -236,7 +244,7 @@ function ns:BuildEquipmentSetLookup()
           if bagID ~= nil and slotID ~= nil then
             local slotKey = bagID .. ":" .. slotID
             if not map[slotKey] then
-              map[slotKey] = setName or "Set"
+              map[slotKey] = setName or ns.L.savedSetFallback
             end
           end
         end

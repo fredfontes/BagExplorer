@@ -1,15 +1,16 @@
 ## Interface: 16001
 ## Title: |cff00ccffBagExplorer|r
-## Notes: Organizes Blizzard's combined bag, refreshes after item deletions and reagent-slot or watched-currency changes, and highlights unmet item requirements.
-## Notes-ptBR: Organiza a bolsa unificada, atualiza após a exclusão de itens e após mudanças nos slots de reagentes ou moedas acompanhadas, e destaca requisitos não atendidos.
+## Notes: Automatically displays Brazilian Portuguese with the ptBR client locale and English otherwise. Organizes Blizzard's combined bag, refreshes after item deletions and reagent-slot or watched-currency changes, and highlights unmet item requirements.
+## Notes-ptBR: Exibe português brasileiro quando o idioma do cliente é ptBR e inglês nos demais idiomas. Organiza a bolsa unificada, atualiza após a exclusão de itens e após mudanças nos slots de reagentes ou moedas acompanhadas, e destaca requisitos não atendidos.
 ## Author: BagExplorer
-## Version: 1.0.9
+## Version: 1.0.10
 ## SavedVariables: BagExplorerDB
 ## OptionalDeps: Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Bag_08
 ## Category: Inventory
 ## Category-ptBR: Inventário
 
+Locale.lua
 Core.lua
 Categories.lua
 BagLayout.lua

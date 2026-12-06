@@ -85,7 +85,7 @@ function ns:FormatAge(ts)
   if not ts then return "" end
   local diff = math.max(0, time() - ts)
   if diff < 60 then
-    return "agora"
+    return ns.L.now
   elseif diff < 3600 then
     return string.format("%dm", math.floor(diff / 60))
   elseif diff < 86400 then
@@ -256,17 +256,17 @@ end
 
 local function PrintHelp()
   local db = ns:GetDB()
-  ns:Print("Comandos disponíveis (/be ou /bagexplorer):")
-  print("  |cffFFD100/be toggle|r - Liga/desliga a organização (" .. (db.enabled and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
-  print("  |cffFFD100/be labels|r - Mostra/oculta títulos das categorias (" .. (db.showLabels and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
-  print("  |cffFFD100/be cols <auto|8..18>|r - Largura em colunas (atual: " .. (db.columns == 0 and "auto" or tostring(db.columns)) .. ")")
-  print("  |cffFFD100/be gap <3..12>|r - Espaçamento entre itens e categorias (atual: " .. tostring(db.itemGap) .. ")")
-  print("  |cffFFD100/be compact|r - Compacta espaços vazios (" .. (db.compactEmpty and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
-  print("  |cffFFD100/be ah|r - Auto-scan rápido ao abrir a AH (" .. (db.autoScanAH and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
-  print("  |cffFFD100/be scan|r - Executa scan rápido da bolsa na AH agora")
-  print("  |cffFFD100/be quiet|r - Silencia mensagens de scan no chat (" .. (db.scanQuiet and "|cff00ff00ON|r" or "|cffff4444OFF|r") .. ")")
-  print("  |cffFFD100/be combine|r - Ativa a bolsa unificada padrão do WoW")
-  print("  |cffFFD100/be reset|r - Restaura opções padrão (mantém dados de banco/AH)")
+  ns:Print(ns.L.helpTitle)
+  print(string.format(ns.L.helpToggle, db.enabled and "|cff00ff00ON|r" or "|cffff4444OFF|r"))
+  print(string.format(ns.L.helpLabels, db.showLabels and "|cff00ff00ON|r" or "|cffff4444OFF|r"))
+  print(string.format(ns.L.helpColumns, db.columns == 0 and "auto" or tostring(db.columns)))
+  print(string.format(ns.L.helpGap, db.itemGap))
+  print(string.format(ns.L.helpCompact, db.compactEmpty and "|cff00ff00ON|r" or "|cffff4444OFF|r"))
+  print(string.format(ns.L.helpAutoAH, db.autoScanAH and "|cff00ff00ON|r" or "|cffff4444OFF|r"))
+  print(ns.L.helpScan)
+  print(string.format(ns.L.helpQuiet, db.scanQuiet and "|cff00ff00ON|r" or "|cffff4444OFF|r"))
+  print(ns.L.helpCombine)
+  print(ns.L.helpReset)
 end
 
 SLASH_BAGEXPLORER1 = "/bagexplorer"
@@ -287,53 +287,53 @@ SlashCmdList["BAGEXPLORER"] = function(msg)
     else
       db.enabled = not db.enabled
     end
-    ns:Print("Organização %s.", db.enabled and "|cff00ff00ativada|r" or "|cffff4444desativada|r")
+    ns:Print(ns.L.organization, db.enabled and ("|cff00ff00" .. ns.L.organizationOn .. "|r") or ("|cffff4444" .. ns.L.organizationOff .. "|r"))
     if ns.RefreshBagLayout then ns:RefreshBagLayout(true) end
   elseif cmd == "labels" or cmd == "label" then
     db.showLabels = not db.showLabels
-    ns:Print("Títulos de categoria %s.", db.showLabels and "|cff00ff00ativados|r" or "|cffff4444ocultos|r")
+    ns:Print(ns.L.categoryLabels, db.showLabels and ("|cff00ff00" .. ns.L.labelsOn .. "|r") or ("|cffff4444" .. ns.L.labelsOff .. "|r"))
     if ns.RefreshBagLayout then ns:RefreshBagLayout() end
   elseif cmd == "cols" or cmd == "col" or cmd == "columns" then
     if arg == "auto" or arg == "0" then
       db.columns = 0
-      ns:Print("Largura configurada para padrão automático do WoW.")
+      ns:Print(ns.L.widthAuto)
       if ns.RefreshBagLayout then ns:RefreshBagLayout() end
     else
       local n = tonumber(arg)
       if n and n >= 8 and n <= 20 then
         db.columns = math.floor(n)
-        ns:Print("Largura configurada para %d colunas.", db.columns)
+        ns:Print(ns.L.widthColumns, db.columns)
         if ns.RefreshBagLayout then ns:RefreshBagLayout() end
       else
-        ns:Print("Uso: /be cols <auto|8..20>")
+        ns:Print(ns.L.usageColumns)
       end
     end
   elseif cmd == "gap" then
     local n = tonumber(arg)
     if n and n >= 2 and n <= 14 then
       db.itemGap = math.floor(n)
-      ns:Print("Espaçamento entre itens e categorias: %dpx.", db.itemGap)
+      ns:Print(ns.L.gapUpdated, db.itemGap)
       if ns.RefreshBagLayout then ns:RefreshBagLayout() end
     else
-      ns:Print("Uso: /be gap <2..14>")
+      ns:Print(ns.L.usageGap)
     end
   elseif cmd == "compact" then
     db.compactEmpty = not db.compactEmpty
-    ns:Print("Modo compacto de espaços vazios %s.", db.compactEmpty and "|cff00ff00ativado|r" or "|cffff4444desativado|r")
+    ns:Print(ns.L.compactMode, db.compactEmpty and ("|cff00ff00" .. ns.L.compactOn .. "|r") or ("|cffff4444" .. ns.L.compactOff .. "|r"))
     if ns.RefreshBagLayout then ns:RefreshBagLayout() end
   elseif cmd == "ah" then
     db.autoScanAH = not db.autoScanAH
-    ns:Print("Scan automático ao abrir a AH %s.", db.autoScanAH and "|cff00ff00ativado|r" or "|cffff4444desativado|r")
+    ns:Print(ns.L.autoScanStatus, db.autoScanAH and ("|cff00ff00" .. ns.L.autoScanOn .. "|r") or ("|cffff4444" .. ns.L.autoScanOff .. "|r"))
   elseif cmd == "scan" then
     if ns.StartQuickAHScan then
       ns:StartQuickAHScan(true)
     end
   elseif cmd == "quiet" then
     db.scanQuiet = not db.scanQuiet
-    ns:Print("Mensagens de scan da AH %s.", db.scanQuiet and "|cffff4444silenciadas|r" or "|cff00ff00visíveis|r")
+    ns:Print(ns.L.scanMessages, db.scanQuiet and ("|cffff4444" .. ns.L.scanQuietOn .. "|r") or ("|cff00ff00" .. ns.L.scanQuietOff .. "|r"))
   elseif cmd == "combine" then
     ns.SetCombinedBagsEnabled(true)
-    ns:Print("Bolsa unificada do WoW ativada. Se ela estiver aberta, reabra a bolsa.")
+    ns:Print(ns.L.combineEnabled)
   elseif cmd == "reset" then
     local chars = db.chars
     local ahPrices = db.ahPrices
@@ -341,7 +341,7 @@ SlashCmdList["BAGEXPLORER"] = function(msg)
     ApplyDefaults(BagExplorerDB, ns.DEFAULTS)
     BagExplorerDB.chars = chars or {}
     BagExplorerDB.ahPrices = ahPrices or {}
-    ns:Print("Opções restauradas para o padrão.")
+    ns:Print(ns.L.optionsRestored)
     if ns.RefreshBagLayout then ns:RefreshBagLayout(true) end
   else
     PrintHelp()
@@ -364,7 +364,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
     if ns.InitTooltips then ns:InitTooltips() end
 
     if ContainerFrameCombinedBags and not ns.IsCombinedBagsEnabled() then
-      ns:Print("A bolsa unificada padrão está desativada. Use |cffFFD100/be combine|r ou ative 'Combinar Bolsas' nas opções do jogo.")
+      ns:Print(ns.L.combinedBagsDisabled)
     end
   end
 end)
