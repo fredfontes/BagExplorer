@@ -1,6 +1,8 @@
 local _, ns = ...
 
 local bankOpen = false
+local pendingBankBagUpdate = false
+local bankScanTimer = nil
 
 local function GetBankBagIDs()
   local bags = {}
@@ -13,30 +15,46 @@ local function GetBankBagIDs()
     end
   end
 
-  local mainBank = (Enum and Enum.BagIndex and Enum.BagIndex.Bank) or BANK_CONTAINER or -1
+  local bagIndex = Enum and Enum.BagIndex
+  local mainBank = (bagIndex and bagIndex.Bank) or BANK_CONTAINER or -1
   Add(mainBank)
 
-  local firstBankBag = (NUM_BAG_SLOTS or 4) + 1
-  local numBankBags = NUM_BANKBAGSLOTS or 7
-  for b = firstBankBag, firstBankBag + numBankBags - 1 do
-    Add(b)
-  end
-
-  if Enum and Enum.BagIndex then
+  local bankBagIndexesFound = false
+  if bagIndex then
     for i = 1, 7 do
-      local key = "BankBag_" .. i
-      if Enum.BagIndex[key] then
-        Add(Enum.BagIndex[key])
+      local bankBagID = bagIndex["BankBag_" .. i]
+      if bankBagID ~= nil then
+        Add(bankBagID)
+        bankBagIndexesFound = true
       end
     end
-    if Enum.BagIndex.Reagentbank and IsReagentBankUnlocked and IsReagentBankUnlocked() then
-      Add(Enum.BagIndex.Reagentbank)
+  end
+
+  if not bankBagIndexesFound then
+    local firstBankBag = (NUM_BAG_SLOTS or 4) + 1
+    if bagIndex and bagIndex.ReagentBag == firstBankBag then
+      firstBankBag = firstBankBag + 1
     end
-  elseif REAGENTBANK_CONTAINER and IsReagentBankUnlocked and IsReagentBankUnlocked() then
-    Add(REAGENTBANK_CONTAINER)
+    local numBankBags = NUM_BANKBAGSLOTS or 7
+    for b = firstBankBag, firstBankBag + numBankBags - 1 do
+      Add(b)
+    end
+  end
+
+  local reagentBank = (bagIndex and (bagIndex.Reagentbank or bagIndex.ReagentBank)) or REAGENTBANK_CONTAINER
+  if reagentBank and IsReagentBankUnlocked and IsReagentBankUnlocked() then
+    Add(reagentBank)
   end
 
   return bags
+end
+
+local function IsBankBagID(bagID)
+  if bagID == nil then return false end
+  for _, bankBagID in ipairs(GetBankBagIDs()) do
+    if bankBagID == bagID then return true end
+  end
+  return false
 end
 
 local function ScanBank()
@@ -64,6 +82,17 @@ local function ScanBank()
   charDB.bankLastSeen = time()
 end
 
+local function ScheduleBankScan(delay)
+  if not bankOpen then return end
+  if bankScanTimer and bankScanTimer.Cancel then
+    bankScanTimer:Cancel()
+  end
+  bankScanTimer = C_Timer.NewTimer(delay or 0.15, function()
+    bankScanTimer = nil
+    ScanBank()
+  end)
+end
+
 function ns:GetBankCount(itemID)
   if not itemID then return nil, nil end
   local charDB = self:GetCharDB()
@@ -80,17 +109,32 @@ function ns:InitBankTracker()
   pcall(f.RegisterEvent, f, "PLAYERBANKSLOTS_CHANGED")
   pcall(f.RegisterEvent, f, "PLAYERBANKBAGSLOTS_CHANGED")
   pcall(f.RegisterEvent, f, "PLAYERREAGENTBANKSLOTS_CHANGED")
+  pcall(f.RegisterEvent, f, "BAG_UPDATE")
   pcall(f.RegisterEvent, f, "BAG_UPDATE_DELAYED")
 
-  f:SetScript("OnEvent", function(_, event)
+  f:SetScript("OnEvent", function(_, event, arg1)
     if event == "BANKFRAME_OPENED" then
       bankOpen = true
-      ScanBank()
-      C_Timer.After(0.25, ScanBank)
+      pendingBankBagUpdate = false
+      ScheduleBankScan(0.25)
     elseif event == "BANKFRAME_CLOSED" then
       bankOpen = false
+      pendingBankBagUpdate = false
+      if bankScanTimer and bankScanTimer.Cancel then
+        bankScanTimer:Cancel()
+        bankScanTimer = nil
+      end
+    elseif bankOpen and event == "BAG_UPDATE" then
+      if IsBankBagID(arg1) then
+        pendingBankBagUpdate = true
+      end
+    elseif bankOpen and event == "BAG_UPDATE_DELAYED" then
+      if pendingBankBagUpdate then
+        pendingBankBagUpdate = false
+        ScheduleBankScan(0.15)
+      end
     elseif bankOpen then
-      ScanBank()
+      ScheduleBankScan(0.15)
     end
   end)
 end

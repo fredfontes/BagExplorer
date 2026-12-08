@@ -17,12 +17,12 @@ Addon para **World of Warcraft Forever** que organiza visualmente a bolsa unific
 - **Bolsa de reagentes integrada:** Cria botões interativos ligados à bag ID nativa de reagentes; todos os slots (inclusive vazios) entram nas mesmas categorias da mochila unificada e são atualizados com itens, busca, bloqueio e cooldown.
 - **Moedas acompanhadas:** Preserva os contadores nativos para moedas escolhidas no cliente, como pontos de honra, mede a geometria do rodapé e recalcula a altura quando a faixa aparece ou desaparece.
 - **Altura estável:** O frame conserva as métricas originais do WoW; a altura passa a acompanhar as linhas efetivamente ocupadas pelos slots, sem crescer repetidamente ao abrir e fechar a bolsa.
-- **Atualização após exclusões e compras:** A bolsa é reorganizada quando itens são removidos ou recebidos. Eventos de compra e de item recebido disparam uma atualização imediata agrupada e novas conferências retardadas, para que pilhas, contagens e categorias acompanhem o inventário atualizado pelo cliente.
+- **Atualização após mudanças no inventário:** Reorganiza após remoções, recebimentos, vendas a vendedores e mudanças de dinheiro. Eventos da mochila são agrupados, enquanto atualizações exclusivas do banco não disparam a reorganização da mochila.
 - **Bolsas especiais:** Inclui os slots adicionais presentes no frame unificado e reconhece os IDs de bolsa de reagentes e chaveiro quando expostos pela API do cliente. A bolsa de reagentes é incorporada quando a mochila unificada está aberta, seja acionada por B ou por Shift+B.
 - **Botão rápido (`BE`):** No canto superior direito da bolsa unificada:
   - **Clique esquerdo:** Liga ou desliga a organização.
   - **Clique direito:** Mostra ou oculta os títulos das categorias.
-- **Contagem no Banco:** Ao abrir o banco, memoriza as quantidades por personagem e exibe `No banco: X` no tooltip dos itens.
+- **Contagem no Banco:** Ao abrir o banco, memoriza as quantidades por personagem e exibe `No banco: X` no tooltip dos itens. Mudanças em slots bancários são agrupadas antes de uma nova varredura.
 - **Último menor preço da Auction House:** Ao abrir a Auction House, realiza uma pesquisa rápida pelos itens negociáveis da sua bolsa e exibe no tooltip `Menor preço AH:` com o menor valor unitário registrado.
 
 ---

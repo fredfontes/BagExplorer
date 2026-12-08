@@ -5,6 +5,7 @@ local hasModifiedFrame = false
 local pendingCombatRefresh = false
 local pendingItemInfoTimer = nil
 local pendingBagRefreshTimer = nil
+local pendingInventoryBagUpdate = false
 
 local blizzMetrics = nil
 local overlayFrame = nil
@@ -736,6 +737,14 @@ local function RefreshNativeBagMetrics(frame)
   end
 end
 
+local function IsInventoryBagID(bagID)
+  if bagID == nil then return false end
+  for _, inventoryBagID in ipairs(ns:GetBagIDs()) do
+    if inventoryBagID == bagID then return true end
+  end
+  return false
+end
+
 local function ScheduleNativeBagMetricsRefresh(frame)
   if pendingBagRefreshTimer and pendingBagRefreshTimer.Cancel then
     pendingBagRefreshTimer:Cancel()
@@ -746,7 +755,7 @@ local function ScheduleNativeBagMetricsRefresh(frame)
   end)
 end
 
-local function ScheduleAcquisitionRefresh(frame)
+local function ScheduleInventorySettledRefresh(frame)
   if not frame or not frame:IsShown() then return end
   C_Timer.After(0.25, function()
     if frame:IsShown() then RefreshNativeBagMetrics(frame) end
@@ -919,12 +928,13 @@ function ns:InitBagLayout()
   for _, optionalEvent in ipairs({
     "ITEM_PUSH",
     "MERCHANT_UPDATE",
+    "MERCHANT_CLOSED",
     "AUCTION_HOUSE_PURCHASE_COMPLETED",
     "COMMODITY_PURCHASE_SUCCEEDED",
   }) do
     pcall(events.RegisterEvent, events, optionalEvent)
   end
-  events:SetScript("OnEvent", function(_, event)
+  events:SetScript("OnEvent", function(_, event, arg1)
     if event == "PLAYER_REGEN_ENABLED" then
       if pendingCombatRefresh then
         pendingCombatRefresh = false
@@ -943,17 +953,26 @@ function ns:InitBagLayout()
           end
         end)
       end
-    elseif event == "BAG_UPDATE" or event == "BAG_UPDATE_DELAYED" then
-      if frame:IsShown() then ScheduleNativeBagMetricsRefresh(frame) end
-    elseif event == "ITEM_PUSH" or event == "MERCHANT_UPDATE" then
+    elseif event == "BAG_UPDATE" then
+      if frame:IsShown() and IsInventoryBagID(arg1) then
+        pendingInventoryBagUpdate = true
+        ScheduleNativeBagMetricsRefresh(frame)
+      end
+    elseif event == "BAG_UPDATE_DELAYED" then
+      if pendingInventoryBagUpdate then
+        pendingInventoryBagUpdate = false
+        if frame:IsShown() then ScheduleNativeBagMetricsRefresh(frame) end
+      end
+    elseif event == "ITEM_PUSH" or event == "MERCHANT_UPDATE"
+        or event == "MERCHANT_CLOSED" or event == "PLAYER_MONEY" then
       if frame:IsShown() then
         ScheduleNativeBagMetricsRefresh(frame)
-        ScheduleAcquisitionRefresh(frame)
+        ScheduleInventorySettledRefresh(frame)
       end
     elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" or event == "COMMODITY_PURCHASE_SUCCEEDED" then
       if frame:IsShown() then
         ScheduleNativeBagMetricsRefresh(frame)
-        ScheduleAcquisitionRefresh(frame)
+        ScheduleInventorySettledRefresh(frame)
       end
     elseif event == "CURRENCY_DISPLAY_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED" then
       if frame:IsShown() then RefreshNativeBagMetrics(frame) end
